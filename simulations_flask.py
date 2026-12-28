@@ -9,6 +9,8 @@ NUM_DRAWS = 50_000
 HDI_PROB = 0.94
 MIN_DAYS = 15
 THRESHOLD = .95
+MAX_DAILY_CHARTS = 12
+TARGET_CHANCE = .8
 OUTCOMES = ('better', 'worse', 'same', 'inconclusive')
 
 _erf = np.frompyfunc(math.erf, 1, 1)
@@ -98,7 +100,9 @@ def plot_daily_differences(result, rope_bounds, dates, sim=0, rng=None):
     fig, ax = plt.subplots(figsize=(4, 2))
     fig.subplots_adjust(left=.04, right=.96, bottom=.12, top=.88)
     plots = []
-    for day in range(result['stop_day'][sim]):
+    stop_day = result['stop_day'][sim]
+    days = np.unique(np.linspace(0, stop_day - 1, min(stop_day, MAX_DAILY_CHARTS)).round().astype(int))
+    for day in days:
         control, treatment = (
             rng.beta(a[sim, day], b[sim, day], NUM_DRAWS)
             for a, b in (result['posterior']['control'], result['posterior']['treatment'])
@@ -120,11 +124,55 @@ def plot_daily_differences(result, rope_bounds, dates, sim=0, rng=None):
         ax.legend(fontsize=5, loc='upper right', frameon=False)
         plots.append({
             'date': f'{dates[day]:%Y-%m-%d}',
-            'day': day + 1,
+            'day': int(day) + 1,
             'plot': figure_to_base64(fig, dpi=100)
         })
     plt.close(fig)
     return plots
+
+
+def chance_of_finishing(result):
+    """Share of simulated tests that ended by each day, split by how they ended."""
+    num_sims, num_days = result['in_rope'].shape
+    return {
+        name: np.bincount(result['stop_day'][result['outcome'] == name] - 1, minlength=num_days).cumsum() / num_sims
+        for name in OUTCOMES if name != 'inconclusive'
+    }
+
+
+def first_day_reaching(total, chance):
+    """First day (from 1) on which `total` reaches `chance`, or None."""
+    reached = total >= chance
+    return int(reached.argmax()) + 1 if reached.any() else None
+
+
+def plot_chance(chances, target_day):
+    """Draw the chance of a conclusive result by each day."""
+    names = {'better': ('Better', '#2e9e6b'), 'worse': ('Worse', '#d1495b'), 'same': ('No real difference', '#7594f5')}
+    total = sum(chances.values())
+    # stop the axis a little after the curve flattens out
+    end = min(len(total), max(30, int(1.1 * (np.argmax(total >= min(total[-1], .99)) + 1))))
+    days = np.arange(1, end + 1)
+
+    fig, ax = plt.subplots(figsize=(12, 6), layout='constrained')
+    ax.stackplot(
+        days, *(chances[name][:end] for name in names),
+        labels=[label for label, _ in names.values()], colors=[color for _, color in names.values()], alpha=.75
+    )
+    ax.axhline(TARGET_CHANCE, color='black', linestyle=':', linewidth=1.5)
+    if target_day:
+        ax.axvline(target_day, color='black', linestyle=':', linewidth=1.5)
+        ax.annotate(f'{TARGET_CHANCE:.0%} by day {target_day}', (target_day, TARGET_CHANCE),
+                    xytext=(6, 6), textcoords='offset points', fontweight='bold')
+    ax.set_xlim(1, end)
+    ax.set_ylim(0, 1)
+    ax.yaxis.set_major_formatter('{x:.0%}')
+    ax.set_xlabel('Day')
+    ax.set_title('Chance of a conclusive result by each day')
+    ax.legend(loc='upper left')
+    image = figure_to_base64(fig, dpi=110)
+    plt.close(fig)
+    return image
 
 
 def plot_rope(result, max_lines=20):

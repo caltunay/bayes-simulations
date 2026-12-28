@@ -7,10 +7,14 @@ import numpy as np
 from flask import Flask, render_template, request, jsonify
 
 from mock_data import create_mock_data
-from simulations_flask import OUTCOMES, plot_daily_differences, plot_rope, simulate_experiments
+from simulations_flask import (
+    OUTCOMES, TARGET_CHANCE, chance_of_finishing, first_day_reaching, plot_chance,
+    plot_daily_differences, plot_rope, simulate_experiments
+)
 
 NUM_SIMS = 1000
-NUM_DAYS = 30
+NUM_DAYS = 365
+CHECKPOINTS = (30, 60, 90, 180, 365)
 
 app = Flask(__name__)
 
@@ -54,7 +58,7 @@ def calculate():
 
         return jsonify({
             'success': True,
-            'plot_data': {'plot_image': plot_rope(result), **average_wait(experiments, result)},
+            'plot_data': {'plot_image': plot_rope(result), **summarise_wait(experiments, result)},
             'daily_plots': plot_daily_differences(result, rope_bounds, dates),
             'outcomes': {name: int(np.sum(result['outcome'] == name)) for name in OUTCOMES},
             'message': 'Calculation completed!'
@@ -66,19 +70,21 @@ def calculate():
             'error': str(e)
         }), 500
 
-def average_wait(experiments, result):
-    """Average days and sample size per variant, for the tests that finished."""
-    finished = result['finished']
-    if not finished.any():
-        return {
-            'avg_sample_size': 'No experiment reached a conclusive result within the given parameters.',
-            'avg_num_days': 'N/A'
-        }
+def summarise_wait(experiments, result):
+    """Chance of finishing over time, counting the tests that never finish."""
+    chances = chance_of_finishing(result)
+    total = sum(chances.values())
+    target_day = first_day_reaching(total, TARGET_CHANCE)
     observed = np.mean([observations.cumsum(axis=1) for _, observations in experiments.values()], axis=0)
-    stop_day = result['stop_day'][finished]
     return {
-        'avg_sample_size': round(float(observed[finished, stop_day - 1].mean())),
-        'avg_num_days': round(float(stop_day.mean()), 1)
+        'chance_image': plot_chance(chances, target_day),
+        'max_days': len(total),
+        'median_day': first_day_reaching(total, .5),
+        'target_day': target_day,
+        'target_sample_size': round(float(observed[:, target_day - 1].mean())) if target_day else None,
+        'chance_by_day': [
+            {'day': day, 'chance': float(total[day - 1])} for day in CHECKPOINTS
+        ]
     }
 
 if __name__ == '__main__':

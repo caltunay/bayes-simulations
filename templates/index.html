@@ -40,7 +40,7 @@
             margin-bottom: 20px;
         }
         .main-content {
-            margin-left: 340px;
+            margin-left: 360px;
             min-height: 400px;
         }
         .form-group {
@@ -175,7 +175,7 @@
         </div>
 
         <div class="disclaimer">
-            <strong>Disclaimer:</strong> This simulation generates mock data for two variants (control and treatment) over 30 days, using the lift you expect plus some noise.
+            <strong>Disclaimer:</strong> This simulation generates mock data for two variants (control and treatment) over up to a year, using the lift you expect plus some noise.
             It updates the result daily to determine if a 
             Bayesian A/B test can reach a conclusive result within the specified practical significance level.
         </div>
@@ -226,6 +226,14 @@
                 </div>
 
                 <div id="results" class="results" style="display: none;">
+                    <div class="summary">
+                        <p id="headline" style="font-size: 20px; font-weight: bold;"></p>
+                        <p id="headlineDetail"></p>
+                        <ul id="chanceByDay"></ul>
+                    </div>
+                    <div class="plot-container">
+                        <img id="chanceImage" src="" alt="Chance of a conclusive result by each day">
+                    </div>
                     <div id="dailyPlots" class="daily-plots" style="margin-bottom: 30px;">
                         <h3>One Example Test, Day by Day</h3>
                         <div id="dailyPlotsContainer" class="daily-plots-container">
@@ -234,14 +242,12 @@
                     </div>
                     
                     <div class="plot-container">
-                        <h3>Summary: ROPE Analysis Over Time</h3>
+                        <h3>ROPE Analysis Over Time</h3>
                         <img id="plotImage" src="" alt="Simulation Results Plot">
                     </div>
                     <div class="summary">
                         <p><strong>How the simulated tests ended:</strong></p>
                         <ul id="outcomes"></ul>
-                        <p><strong>Average sample size to conclusive experiment:</strong> <span id="avgSampleSize"></span></p>
-                        <p><strong>Average number of days to conclusive experiment:</strong> <span id="avgNumDays"></span></p>
                     </div>
                 </div>
 
@@ -346,7 +352,7 @@
                         better: 'Treatment is better',
                         worse: 'Treatment is worse',
                         same: 'No real difference',
-                        inconclusive: 'Not conclusive yet'
+                        inconclusive: 'Not conclusive within a year'
                     };
                     const total = Object.values(data.outcomes).reduce((a, b) => a + b, 0);
                     document.getElementById('outcomes').replaceChildren(
@@ -357,8 +363,21 @@
                             return item;
                         })
                     );
-                    document.getElementById('avgSampleSize').textContent = data.plot_data.avg_sample_size;
-                    document.getElementById('avgNumDays').textContent = data.plot_data.avg_num_days;
+                    const wait = data.plot_data;
+                    document.getElementById('chanceImage').src = 'data:image/png;base64,' + wait.chance_image;
+                    document.getElementById('headline').textContent = wait.target_day
+                        ? `80% chance of a conclusive result by day ${wait.target_day}`
+                        : `Less than 80% chance of a conclusive result within ${wait.max_days} days`;
+                    document.getElementById('headlineDetail').textContent = wait.target_day
+                        ? `About ${wait.target_sample_size.toLocaleString()} visitors per variant. Half of the tests finish by day ${wait.median_day}.`
+                        : 'Try more traffic, a wider margin, or a bigger expected lift.';
+                    document.getElementById('chanceByDay').replaceChildren(
+                        ...wait.chance_by_day.map(({ day, chance }) => {
+                            const item = document.createElement('li');
+                            item.textContent = `By day ${day}: ${Math.round(100 * chance)}%`;
+                            return item;
+                        })
+                    );
                     document.getElementById('results').style.display = 'block';
                     
                     // Show success message
