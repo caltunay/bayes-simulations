@@ -6,13 +6,14 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from mock_data import create_mock_data, draw_lifts, max_lift
 from simulations_flask import (
-    HDI_PROB, OUTCOMES, TARGET_CHANCE, THRESHOLD, chance_of_finishing, example_test,
+    HDI_PROB, TARGET_CHANCE, THRESHOLD, chance_of_finishing, example_test,
     first_day_reaching, rope_lines, simulate_experiments
 )
 
 NUM_SIMS = 1000
 NUM_DAYS = 365
-CHECKPOINTS = (30, 60, 90, 180, 365)
+TRAFFIC_BOOST = 2
+MDE_BOOST = 1.5
 
 DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend', 'dist')
 
@@ -49,23 +50,30 @@ def calculate():
 
         # mde is relative to the baseline: 10% on a 10% rate is a margin of 1 point
         margin = baseline_cr/100 * mde/100
-        rope_bounds = (-margin, margin)
 
-        experiments = create_mock_data(
-            baseline_cr=baseline_cr/100,
-            lift=draw_lifts(typical_lift/100, baseline_cr/100, NUM_SIMS),
-            daily_sample_size=daily_traffic,
-            num_days=NUM_DAYS,
-            num_sims=NUM_SIMS
-        )
-        result = simulate_experiments(experiments, rope_bounds)
+        def run(traffic, margin):
+            # The same seed gives every scenario the same true lifts, so they compare fairly
+            rng = np.random.default_rng(seed)
+            lifts = draw_lifts(typical_lift/100, baseline_cr/100, NUM_SIMS, rng)
+            experiments = create_mock_data(
+                baseline_cr=baseline_cr/100, lift=lifts, daily_sample_size=traffic,
+                num_days=NUM_DAYS, num_sims=NUM_SIMS, rng=rng
+            )
+            return simulate_experiments(experiments, (-margin, margin))
+
+        seed = np.random.SeedSequence().entropy
+        result = run(daily_traffic, margin)
+        more_traffic = daily_traffic * TRAFFIC_BOOST
+        larger_mde = mde * MDE_BOOST
 
         return jsonify({
             'success': True,
-            'wait': summarise_wait(experiments, result),
+            'wait': summarise_wait(result),
+            'more_traffic': {'value': more_traffic, 'wait': summarise_wait(run(more_traffic, margin))},
+            'larger_mde': {'value': larger_mde, 'wait': summarise_wait(run(daily_traffic, margin * MDE_BOOST))},
             'example': example_test(result, dates),
             'rope_lines': rope_lines(result),
-            'outcomes': {name: int(np.sum(result['outcome'] == name)) for name in OUTCOMES},
+            'num_sims': NUM_SIMS,
             'margin': margin,
             'threshold': THRESHOLD,
             'hdi_prob': HDI_PROB
@@ -77,22 +85,16 @@ def calculate():
             'error': str(e)
         }), 500
 
-def summarise_wait(experiments, result):
+def summarise_wait(result):
     """Chance of finishing over time, counting the tests that never finish."""
     chances = chance_of_finishing(result)
     total = sum(chances.values())
-    target_day = first_day_reaching(total, TARGET_CHANCE)
-    observed = np.mean([observations.cumsum(axis=1) for _, observations in experiments.values()], axis=0)
     return {
         'chances': {name: chance.round(4).tolist() for name, chance in chances.items()},
         'target_chance': TARGET_CHANCE,
         'max_days': len(total),
         'median_day': first_day_reaching(total, .5),
-        'target_day': target_day,
-        'target_sample_size': round(float(observed[:, target_day - 1].mean())) if target_day else None,
-        'chance_by_day': [
-            {'day': day, 'chance': float(total[day - 1])} for day in CHECKPOINTS
-        ]
+        'target_day': first_day_reaching(total, TARGET_CHANCE)
     }
 
 if __name__ == '__main__':

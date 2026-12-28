@@ -3,7 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  FINISHES, OUTCOME_LABELS, dateOfDay, percent, type Outcome, type Simulation,
+  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, weeksLabel,
+  type Inputs, type Outcome, type Simulation, type Wait,
 } from "@/lib/simulation"
 
 const OUTCOMES: Outcome[] = [...FINISHES, "inconclusive"]
@@ -30,39 +31,74 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-type Props = { simulation: Simulation; startDate: string; typicalLift: number }
+/** The days needed for the target chance, or that a year is not enough. */
+function daysNeeded({ target_day, max_days }: Wait) {
+  return target_day ? `${target_day} days` : `Over ${max_days} days`
+}
 
-export function Results({ simulation, startDate, typicalLift }: Props) {
-  const { wait, outcomes, example, rope_lines, threshold } = simulation
-  const total = OUTCOMES.reduce((sum, name) => sum + outcomes[name], 0)
-  const share = (name: Outcome) => outcomes[name] / total
-  const seen = OUTCOMES.filter((name) => outcomes[name] > 0)
+type Props = { simulation: Simulation; inputs: Inputs; maxWeeks: number }
+
+export function Results({ simulation, inputs, maxWeeks }: Props) {
+  const { wait, more_traffic, larger_mde, num_sims, example, rope_lines, threshold } = simulation
+  const { start_date, typical_lift, daily_traffic, mde } = inputs
+  const deadline = maxWeeks * 7
+  const shares = sharesByDay(wait, deadline)
+  const seen = OUTCOMES.filter((name) => shares[name] > 0)
+  const target = percent(wait.target_chance)
+  const options = [
+    { label: "Your settings", wait },
+    { label: `${more_traffic.value.toLocaleString("en-GB")} daily visitors, not ${daily_traffic.toLocaleString("en-GB")}`, wait: more_traffic.wait },
+    { label: `Smallest change of ${Number(larger_mde.value.toFixed(1))}%, not ${mde}%`, wait: larger_mde.wait },
+  ]
+  const tableDays = [...new Set([deadline, 30, 60, 90, 180, 365])].sort((a, b) => a - b)
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Card>
         <CardContent className="grid gap-6">
           <div className="grid gap-2">
+            <p className="text-sm text-muted-foreground">If you wait {weeksLabel(maxWeeks)}, you have a</p>
+            <p className="text-5xl font-semibold tracking-tight sm:text-6xl">{percent(shares.total)} chance</p>
+            <p className="text-muted-foreground">of a clear result by {dateOfDay(start_date, deadline)}.</p>
             <p className="text-sm text-muted-foreground">
-              {wait.target_day ? "Plan to run your test for" : "This test will probably not finish"}
-            </p>
-            <p className="text-5xl font-semibold tracking-tight sm:text-6xl">
-              {wait.target_day ? `${wait.target_day} days` : `Over ${wait.max_days} days`}
-            </p>
-            <p className="text-muted-foreground">
-              {wait.target_day
-                ? `${percent(wait.target_chance)} of simulated tests had a clear result by ${dateOfDay(startDate, wait.target_day)}.`
-                : `Fewer than ${percent(wait.target_chance)} of simulated tests had a clear result within a year. Try more visitors, or raise the smallest change that matters.`}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              This assumes a typical change of {typicalLift}%, up or down. A different size gives a different wait.
+              This assumes a typical change of {typical_lift}%, up or down. A different size gives a different wait.
             </p>
           </div>
           <dl className="grid gap-4 border-t pt-6 sm:grid-cols-3">
-            <Stat label="Visitors per variant" value={wait.target_sample_size?.toLocaleString("en-GB") ?? "Not reached"} />
+            <Stat label={`For an ${target} chance, wait`} value={daysNeeded(wait)} />
             <Stat label="Half finish by" value={wait.median_day ? `Day ${wait.median_day}` : "Not reached"} />
-            <Stat label="Find a real difference" value={percent(share("better") + share("worse"))} />
+            <Stat label={`Visitors per variant in ${weeksLabel(maxWeeks)}`} value={(daily_traffic * deadline).toLocaleString("en-GB")} />
           </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>What would change the wait</CardTitle>
+          <CardDescription>
+            Each row changes one setting. A larger smallest change makes &ldquo;no real difference&rdquo; quicker to prove,
+            but better and worse slower. In a short test that can lower your chance.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Setting</TableHead>
+                <TableHead className="text-right">Chance in {weeksLabel(maxWeeks)}</TableHead>
+                <TableHead className="text-right">Wait for {target}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="tabular-nums">
+              {options.map((option) => (
+                <TableRow key={option.label}>
+                  <TableCell className="whitespace-normal">{option.label}</TableCell>
+                  <TableCell className="text-right font-medium">{percent(sharesByDay(option.wait, deadline).total)}</TableCell>
+                  <TableCell className="text-right">{daysNeeded(option.wait)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 
@@ -72,19 +108,19 @@ export function Results({ simulation, startDate, typicalLift }: Props) {
           <CardDescription>The line is the total. The colours show how the tests ended.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <ChanceChart wait={wait} startDate={startDate} />
-          <Legend outcomes={FINISHES.filter((name) => outcomes[name] > 0)} />
+          <ChanceChart wait={wait} startDate={start_date} maxWeeks={maxWeeks} />
+          <Legend outcomes={FINISHES.filter((name) => wait.chances[name][wait.max_days - 1] > 0)} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>How the {total.toLocaleString("en-GB")} tests ended</CardTitle>
+          <CardTitle>How {num_sims.toLocaleString("en-GB")} tests stand after {weeksLabel(maxWeeks)}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-5">
           <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">
             {seen.map((name) => (
-              <div key={name} style={{ width: `${share(name) * 100}%`, background: `var(--${name})` }} />
+              <div key={name} style={{ width: `${shares[name] * 100}%`, background: `var(--${name})` }} />
             ))}
           </div>
           <ul className="grid gap-3 text-sm sm:grid-cols-2 sm:gap-x-10">
@@ -92,7 +128,7 @@ export function Results({ simulation, startDate, typicalLift }: Props) {
               <li key={name} className="flex items-center gap-2">
                 <OutcomeDot outcome={name} />
                 {OUTCOME_LABELS[name]}
-                <span className="ml-auto font-semibold tabular-nums">{percent(share(name))}</span>
+                <span className="ml-auto font-semibold tabular-nums">{percent(shares[name])}</span>
               </li>
             ))}
           </ul>
@@ -138,15 +174,18 @@ export function Results({ simulation, startDate, typicalLift }: Props) {
                   </TableRow>
                 </TableHeader>
                 <TableBody className="tabular-nums">
-                  {wait.chance_by_day.map(({ day, chance }) => (
-                    <TableRow key={day}>
-                      <TableCell>{day}</TableCell>
-                      <TableCell className="text-right font-medium">{percent(chance)}</TableCell>
-                      {FINISHES.map((name) => (
-                        <TableCell key={name} className="text-right">{percent(wait.chances[name][day - 1])}</TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
+                  {tableDays.map((day) => {
+                    const row = sharesByDay(wait, day)
+                    return (
+                      <TableRow key={day}>
+                        <TableCell>{day}</TableCell>
+                        <TableCell className="text-right font-medium">{percent(row.total)}</TableCell>
+                        {FINISHES.map((name) => (
+                          <TableCell key={name} className="text-right">{percent(row[name])}</TableCell>
+                        ))}
+                      </TableRow>
+                    )
+                  })}
                 </TableBody>
               </Table>
             </TabsContent>

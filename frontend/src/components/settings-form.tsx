@@ -86,7 +86,12 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
               : `${(baseline_cr - margin).toFixed(2)}% to ${(baseline_cr + margin).toFixed(2)}% counts as the same.`,
             1, 50, 0.1
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6">
+            <div className="col-span-2 grid content-start gap-2">
+              <Label htmlFor="max_weeks">Longest you can wait, in weeks</Label>
+              {numberInput("max_weeks", 1)}
+              <p id="max_weeks_hint" className="text-xs text-muted-foreground">Results update as you change this.</p>
+            </div>
             <div className="grid content-start gap-2">
               <Label htmlFor="daily_traffic">Daily visitors</Label>
               {numberInput("daily_traffic", 1)}

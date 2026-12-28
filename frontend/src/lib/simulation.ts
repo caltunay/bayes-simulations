@@ -7,7 +7,7 @@ export const OUTCOME_LABELS: Record<Outcome, string> = {
   better: "Treatment is better",
   worse: "Treatment is worse",
   same: "No real difference",
-  inconclusive: "Not conclusive in a year",
+  inconclusive: "No clear result",
 }
 
 export type Inputs = {
@@ -16,24 +16,27 @@ export type Inputs = {
   typical_lift: number
   daily_traffic: number
   start_date: string
+  max_weeks: number
+}
+
+export type Wait = {
+  chances: Record<Finish, number[]>
+  max_days: number
+  median_day: number | null
+  target_chance: number
+  target_day: number | null
 }
 
 export type Simulation = {
-  wait: {
-    chances: Record<Finish, number[]>
-    chance_by_day: { day: number; chance: number }[]
-    max_days: number
-    median_day: number | null
-    target_chance: number
-    target_day: number | null
-    target_sample_size: number | null
-  }
+  wait: Wait
+  more_traffic: { value: number; wait: Wait }
+  larger_mde: { value: number; wait: Wait }
   example: {
     outcome: Outcome
     points: { day: number; date: string; mean: number; low: number; high: number; in_rope: number }[]
   }
   rope_lines: { outcome: Outcome; in_rope: number[] }[]
-  outcomes: Record<Outcome, number>
+  num_sims: number
   margin: number
   threshold: number
   hdi_prob: number
@@ -41,7 +44,7 @@ export type Simulation = {
 
 /** The first problem with the inputs, or null when they can be simulated. */
 export function findProblem(inputs: Inputs): string | null {
-  const { baseline_cr, mde, typical_lift, daily_traffic, start_date } = inputs
+  const { baseline_cr, mde, typical_lift, daily_traffic, start_date, max_weeks } = inputs
   if (!(baseline_cr > 0 && baseline_cr < 100)) return "Baseline rate must be between 0% and 100%."
   if (!(mde > 0)) return "Smallest change that matters must be above 0%."
   if (!(typical_lift > 0)) return "Typical change must be above 0%."
@@ -49,15 +52,38 @@ export function findProblem(inputs: Inputs): string | null {
   const largest = Math.min(100, (100 * (100 - baseline_cr)) / baseline_cr)
   if (typical_lift > largest) return `Typical change can be at most ${Math.floor(largest * 10) / 10}% for this baseline.`
   if (!(Number.isInteger(daily_traffic) && daily_traffic >= 1)) return "Daily visitors must be a whole number, 1 or more."
+  if (!isValidWait(max_weeks)) return "Longest wait must be a whole number of weeks, from 1 to 52."
   if (!start_date) return "Pick a start date."
   return null
+}
+
+export function isValidWait(weeks: number) {
+  return Number.isInteger(weeks) && weeks >= 1 && weeks <= 52
+}
+
+/** Share of simulated tests that ended by a day, in total and by how they ended. */
+export function sharesByDay({ chances }: Wait, day: number) {
+  const better = chances.better[day - 1]
+  const worse = chances.worse[day - 1]
+  const same = chances.same[day - 1]
+  const total = better + worse + same
+  return { better, worse, same, total, inconclusive: Math.max(0, 1 - total) }
+}
+
+export function weeksLabel(weeks: number) {
+  return weeks === 1 ? "1 week" : `${weeks} weeks`
+}
+
+/** Everything the server needs. The longest wait only changes how results are shown. */
+export function simulationKey({ max_weeks: _, ...rest }: Inputs) {
+  return JSON.stringify(rest)
 }
 
 export async function simulate(inputs: Inputs): Promise<Simulation> {
   const response = await fetch("/calculate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(inputs),
+    body: simulationKey(inputs),
   }).catch(() => {
     throw new Error("Could not reach the server. Check your connection and try again.")
   })

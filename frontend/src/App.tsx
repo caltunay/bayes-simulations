@@ -7,7 +7,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { simulate, type Inputs, type Simulation } from "@/lib/simulation"
+import { isValidWait, simulate, simulationKey, type Inputs, type Simulation } from "@/lib/simulation"
 import { cn } from "cn"
 
 const DEFAULTS: Inputs = {
@@ -15,6 +15,7 @@ const DEFAULTS: Inputs = {
   typical_lift: 20,
   mde: 10,
   daily_traffic: 100,
+  max_weeks: 4,
   start_date: new Date().toLocaleDateString("en-CA"), // yyyy-mm-dd, in local time
 }
 
@@ -49,7 +50,9 @@ export default function App() {
     void run()
   }, [])
 
-  const stale = result !== null && JSON.stringify(result.inputs) !== JSON.stringify(inputs)
+  const stale = result !== null && simulationKey(result.inputs) !== simulationKey(inputs)
+
+  const maxWeeks = isValidWait(inputs.max_weeks) ? inputs.max_weeks : DEFAULTS.max_weeks
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:py-12">
@@ -82,7 +85,7 @@ export default function App() {
           )}
           {result && (
             <div className={cn("transition-opacity", (loading || stale) && "opacity-50")}>
-              <Results simulation={result.simulation} startDate={result.inputs.start_date} typicalLift={result.inputs.typical_lift} />
+              <Results simulation={result.simulation} inputs={result.inputs} maxWeeks={maxWeeks} />
             </div>
           )}
           {!result && loading && (

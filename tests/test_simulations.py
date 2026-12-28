@@ -68,7 +68,10 @@ class SimulationTest(unittest.TestCase):
         client = flask_app.app.test_client()
         response = client.post('/calculate', json={'baseline_cr': 10, 'typical_lift': 30, 'daily_traffic': 500})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(sum(response.json['outcomes'].values()), flask_app.NUM_SIMS)
+        wait = response.json['wait']
+        self.assertLess(wait['target_day'], flask_app.NUM_DAYS)
+        for option in ('more_traffic', 'larger_mde'):
+            self.assertLess(response.json[option]['wait']['target_day'], wait['target_day'])
         self.assertEqual(len(response.json['wait']['chances']['better']), flask_app.NUM_DAYS)
         self.assertEqual(len(response.json['rope_lines']), 20)
         for point in response.json['example']['points']:
