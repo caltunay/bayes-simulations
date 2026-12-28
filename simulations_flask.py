@@ -19,6 +19,22 @@ def hdi(samples, prob=HDI_PROB):
     return ordered[start], ordered[start + window]
 
 
+def classify(difference, rope_bounds, threshold=.95):
+    """
+    Name the result, if 95% of the posterior agrees on one.
+
+    A low share in ROPE is not enough to call a difference. With little data the
+    posterior is wide and most of it falls outside ROPE on both sides.
+    """
+    if np.mean(difference > rope_bounds[1]) >= threshold:
+        return 'better'
+    if np.mean(difference < rope_bounds[0]) >= threshold:
+        return 'worse'
+    if np.mean((difference > rope_bounds[0]) & (difference < rope_bounds[1])) >= threshold:
+        return 'same'
+    return 'inconclusive'
+
+
 def plot_difference(fig, ax, difference, interval, rope_bounds, date):
     """Draw one day's posterior difference and return it as a base64 PNG."""
     ax.clear()
@@ -100,7 +116,8 @@ def simulate_experiment(g, date_col='date', group_col='group', rope_bounds=(-0.0
             'plot': plot_difference(fig, ax, difference, hdi_difference, rope_bounds, date)
         })
 
-        if i >= MIN_DAYS and (in_rope_percentage >= .95 or in_rope_percentage <= .05):
+        outcome = classify(difference, rope_bounds)
+        if i >= MIN_DAYS and outcome != 'inconclusive':
             break
 
     plt.close(fig)
@@ -108,4 +125,5 @@ def simulate_experiment(g, date_col='date', group_col='group', rope_bounds=(-0.0
     log_df = pd.DataFrame(log)
     log_df['total_sample_size'] = log_df['mean_sample_size'].cumsum()
     log_df.attrs['daily_plots'] = daily_plots
+    log_df.attrs['outcome'] = outcome
     return log_df
