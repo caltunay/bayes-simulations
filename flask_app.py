@@ -24,7 +24,7 @@ def calculate():
         # Get form data
         data = request.get_json()
         baseline_cr = float(data.get('baseline_cr', 10))
-        mde = float(data.get('mde', 1))
+        mde = float(data.get('mde', 10))
         expected_lift = float(data.get('expected_lift', 20))
         daily_traffic = int(data.get('daily_traffic', 100))
         start_date_str = data.get('start_date', datetime.date.today().isoformat())
@@ -39,7 +39,9 @@ def calculate():
         # Parse start date
         start_date = datetime.datetime.strptime(start_date_str, '%Y-%m-%d').date()
         
-        rope_bounds = (-1 * mde/100, mde/100)
+        # mde is relative to the baseline: 10% on a 10% rate is a margin of 1 point
+        margin = baseline_cr/100 * mde/100
+        rope_bounds = (-margin, margin)
         experiment_data_list = []
         
         num_sims = 10
