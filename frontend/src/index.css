@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --radius: 0.75rem;
+  --background: #f9f9f9;
+  --foreground: #191919;
+  --card: #ffffff;
+  --card-foreground: #191919;
+  --popover: #ffffff;
+  --popover-foreground: #191919;
+  --primary: #2370cd;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f3f3;
+  --secondary-foreground: #191919;
+  --muted: #f1f1f1;
+  --muted-foreground: #666666;
+  --accent: #f1f1f1;
+  --accent-foreground: #191919;
+  --destructive: #c62f30;
+  --border: #e5e5e5;
+  --input: #dcdcdc;
+  --ring: #6aabf1;
+  /* How a simulated test can end. Checked for colour blindness, in stack order. */
+  --better: #00b894;
+  --worse: #ec4647;
+  --same: #257de0;
+  --inconclusive: #a3a3a3;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b0b0b;
+  --foreground: #efefef;
+  --card: #171717;
+  --card-foreground: #efefef;
+  --popover: #1f1f1f;
+  --popover-foreground: #efefef;
+  --primary: #519ced;
+  --primary-foreground: #0b0b0b;
+  --secondary: #262626;
+  --secondary-foreground: #efefef;
+  --muted: #262626;
+  --muted-foreground: #a0a0a0;
+  --accent: #262626;
+  --accent-foreground: #efefef;
+  --destructive: #f07a7b;
+  --border: #2b2b2b;
+  --input: #3a3a3a;
+  --ring: #2370cd;
+  --better: #00a888;
+  --worse: #eb6263;
+  --same: #338ced;
+  --inconclusive: #737373;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}

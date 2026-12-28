@@ -1,0 +1,113 @@
+import type { ReactNode } from "react"
+import { Loader2 } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Slider } from "@/components/ui/slider"
+import { findProblem, treatmentRate, type Inputs } from "@/lib/simulation"
+
+type NumberKey = Exclude<keyof Inputs, "start_date">
+
+type Props = {
+  inputs: Inputs
+  onChange: (inputs: Inputs) => void
+  onSubmit: () => void
+  loading: boolean
+}
+
+export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
+  const problem = findProblem(inputs)
+  const { baseline_cr, mde } = inputs
+  const margin = (baseline_cr * mde) / 100
+
+  const numberInput = (key: NumberKey, step: number) => (
+    <Input
+      id={key}
+      type="number"
+      inputMode="decimal"
+      step={step}
+      value={Number.isNaN(inputs[key]) ? "" : inputs[key]}
+      onChange={(event) => onChange({ ...inputs, [key]: event.target.valueAsNumber })}
+      aria-describedby={`${key}_hint`}
+      className="tabular-nums"
+    />
+  )
+
+  const sliderField = (key: NumberKey, label: string, hint: ReactNode, min: number, max: number, step: number) => (
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={key} className="leading-snug">{label}</Label>
+        <div className="relative w-24 shrink-0 [&_input]:pr-7">
+          {numberInput(key, step)}
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">%</span>
+        </div>
+      </div>
+      <Slider
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={[Number.isNaN(inputs[key]) ? min : Math.min(max, Math.max(min, inputs[key]))]}
+        onValueChange={([value]) => onChange({ ...inputs, [key]: value })}
+      />
+      <p id={`${key}_hint`} className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  )
+
+  return (
+    <Card className="lg:sticky lg:top-6">
+      <CardHeader>
+        <CardTitle>Your test</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form
+          noValidate
+          className="grid gap-6"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!problem && !loading) onSubmit()
+          }}
+        >
+          {sliderField("baseline_cr", "Baseline conversion rate", "Your conversion rate today.", 1, 99, 0.1)}
+          {sliderField(
+            "expected_lift",
+            "Expected lift",
+            problem ? "Relative to the baseline." : `${baseline_cr}% becomes ${treatmentRate(inputs).toFixed(1)}%.`,
+            -50, 100, 1
+          )}
+          {sliderField(
+            "mde",
+            "Smallest change that matters",
+            problem
+              ? "Relative to the baseline."
+              : `${(baseline_cr - margin).toFixed(2)}% to ${(baseline_cr + margin).toFixed(2)}% counts as the same.`,
+            1, 50, 0.1
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid content-start gap-2">
+              <Label htmlFor="daily_traffic">Daily visitors</Label>
+              {numberInput("daily_traffic", 1)}
+              <p id="daily_traffic_hint" className="text-xs text-muted-foreground">Per variant.</p>
+            </div>
+            <div className="grid content-start gap-2">
+              <Label htmlFor="start_date">Start date</Label>
+              <Input
+                id="start_date"
+                type="date"
+                value={inputs.start_date}
+                onChange={(event) => onChange({ ...inputs, start_date: event.target.value })}
+              />
+            </div>
+          </div>
+          {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+          <Button type="submit" size="lg" disabled={loading || problem !== null}>
+            {loading && <Loader2 className="animate-spin" />}
+            {loading ? "Simulating" : "Run simulation"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}

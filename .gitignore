@@ -4,3 +4,5 @@ bayes-env/
 run_flask.sh
 .env
 *.log
+node_modules/
+frontend/dist/

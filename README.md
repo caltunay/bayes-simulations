@@ -2,13 +2,13 @@
 
 This is a Bayesian A/B test sample size simulation to help you understand how long it takes to reach a conclusive experiment.
 
-App running at: <add url>
+App running at: https://bayes-simulations-production.up.railway.app
 
 ### Input Parameters
 - **Control/Variant A Conversion Rate**: Enter the baseline conversion rate for the control group or variant A.
-- **Practical Significance**: Enter the smallest relative change you care about. 10% on a 10% baseline means 9% to 11% counts as the same.
+- **Smallest Change That Matters**: Enter the smallest relative change you care about. 10% on a 10% baseline means 9% to 11% counts as the same.
 - **Expected Lift**: Enter the relative lift you expect. 20% on a 10% baseline means 12%.
-- **Daily Traffic Per Variant**: Enter the traffic per variant (control and treatment group).
+- **Daily Visitors**: Enter the daily visitors per variant (control and treatment group).
 - **Experiment Start Date**: Enter the start date of your experiment.
 
 ### Simulation Details
@@ -16,6 +16,15 @@ This simulation uses the lift you expect for the treatment. It will run 1,000 si
 
 The main result is the day by which 80% of the simulated tests have finished.
 
+### Development
+Flask runs the simulations and serves the front end, which is React with [shadcn/ui](https://ui.shadcn.com) in `frontend/`.
+
+```sh
+pip install -r requirements.txt && python flask_app.py  # API on port 5001
+cd frontend && npm install && npm run dev               # UI, in a second terminal
+python -m unittest discover tests
+```
+
+Add a component with `npx shadcn add <name>` in `frontend/`. The `Dockerfile` builds both parts for Railway.
+
 Happy experimenting!
-
-
