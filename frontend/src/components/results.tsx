@@ -30,11 +30,12 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-export function Results({ simulation, startDate }: { simulation: Simulation; startDate: string }) {
+type Props = { simulation: Simulation; startDate: string; typicalLift: number }
+
+export function Results({ simulation, startDate, typicalLift }: Props) {
   const { wait, outcomes, example, rope_lines, threshold } = simulation
   const total = OUTCOMES.reduce((sum, name) => sum + outcomes[name], 0)
   const share = (name: Outcome) => outcomes[name] / total
-  const likely = OUTCOMES.reduce((best, name) => (outcomes[name] > outcomes[best] ? name : best))
   const seen = OUTCOMES.filter((name) => outcomes[name] > 0)
 
   return (
@@ -51,13 +52,16 @@ export function Results({ simulation, startDate }: { simulation: Simulation; sta
             <p className="text-muted-foreground">
               {wait.target_day
                 ? `${percent(wait.target_chance)} of simulated tests had a clear result by ${dateOfDay(startDate, wait.target_day)}.`
-                : `Fewer than ${percent(wait.target_chance)} of simulated tests had a clear result within a year. Try more visitors or a bigger lift.`}
+                : `Fewer than ${percent(wait.target_chance)} of simulated tests had a clear result within a year. Try more visitors, or raise the smallest change that matters.`}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              This assumes a typical change of {typicalLift}%, up or down. A different size gives a different wait.
             </p>
           </div>
           <dl className="grid gap-4 border-t pt-6 sm:grid-cols-3">
             <Stat label="Visitors per variant" value={wait.target_sample_size?.toLocaleString("en-GB") ?? "Not reached"} />
             <Stat label="Half finish by" value={wait.median_day ? `Day ${wait.median_day}` : "Not reached"} />
-            <Stat label="Most likely result" value={OUTCOME_LABELS[likely]} />
+            <Stat label="Find a real difference" value={percent(share("better") + share("worse"))} />
           </dl>
         </CardContent>
       </Card>

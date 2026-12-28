@@ -7,7 +7,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import flask_app
-from mock_data import create_mock_data
+from mock_data import create_mock_data, draw_lifts, max_lift
 from simulations_flask import MIN_DAYS, chance_of_finishing, first_day_reaching, simulate_experiments
 
 
@@ -34,6 +34,20 @@ class SimulationTest(unittest.TestCase):
             _, result = self.run_sims(lift)
             self.assertGreater(np.mean(result['outcome'] == expected), .9)
 
+    def test_better_and_worse_are_equally_likely(self):
+        lifts = draw_lifts(.2, .1, 3000, np.random.default_rng(3))
+        _, result = self.run_sims(lifts, traffic=1000, sims=3000, days=60)
+        better, worse = (np.mean(result['outcome'] == name) for name in ('better', 'worse'))
+        self.assertGreater(better, .2)
+        self.assertAlmostEqual(better, worse, delta=.04)
+
+    def test_lifts_keep_rates_possible(self):
+        for baseline in (.1, .5, .9):
+            limit = max_lift(baseline)
+            lifts = draw_lifts(limit, baseline, 5000, np.random.default_rng(4))
+            self.assertLessEqual(np.abs(lifts).max(), limit)
+            self.assertAlmostEqual(np.mean(lifts > 0), .5, delta=.03)
+
     def test_little_data_is_not_conclusive(self):
         _, result = self.run_sims(.01, margin=.0001, traffic=100)
         self.assertGreater(np.mean(result['outcome'] == 'inconclusive'), .7)
@@ -52,7 +66,7 @@ class SimulationTest(unittest.TestCase):
 
     def test_calculate(self):
         client = flask_app.app.test_client()
-        response = client.post('/calculate', json={'baseline_cr': 10, 'expected_lift': 30, 'daily_traffic': 500})
+        response = client.post('/calculate', json={'baseline_cr': 10, 'typical_lift': 30, 'daily_traffic': 500})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(sum(response.json['outcomes'].values()), flask_app.NUM_SIMS)
         self.assertEqual(len(response.json['wait']['chances']['better']), flask_app.NUM_DAYS)
@@ -60,7 +74,7 @@ class SimulationTest(unittest.TestCase):
         for point in response.json['example']['points']:
             self.assertLess(point['low'], point['mean'])
             self.assertLess(point['mean'], point['high'])
-        response = client.post('/calculate', json={'baseline_cr': 90, 'expected_lift': 50})
+        response = client.post('/calculate', json={'baseline_cr': 90, 'typical_lift': 50})
         self.assertEqual(response.status_code, 400)
 
 

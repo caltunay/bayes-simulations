@@ -4,7 +4,7 @@ import os
 import numpy as np
 from flask import Flask, jsonify, request, send_from_directory
 
-from mock_data import create_mock_data
+from mock_data import create_mock_data, draw_lifts, max_lift
 from simulations_flask import (
     HDI_PROB, OUTCOMES, TARGET_CHANCE, THRESHOLD, chance_of_finishing, example_test,
     first_day_reaching, rope_lines, simulate_experiments
@@ -31,15 +31,17 @@ def calculate():
         data = request.get_json()
         baseline_cr = float(data.get('baseline_cr', 10))
         mde = float(data.get('mde', 10))
-        expected_lift = float(data.get('expected_lift', 20))
+        typical_lift = float(data.get('typical_lift', 20))
         daily_traffic = int(data.get('daily_traffic', 100))
         start_date_str = data.get('start_date', datetime.date.today().isoformat())
 
-        treatment_cr = baseline_cr * (1 + expected_lift/100)
-        if not 0 <= treatment_cr <= 100:
+        if not 0 < baseline_cr < 100:
+            return jsonify({'success': False, 'error': 'Baseline rate must be between 0% and 100%.'}), 400
+        largest = max_lift(baseline_cr/100)
+        if not 0 < typical_lift/100 <= largest + 1e-9:  # allow for float rounding
             return jsonify({
                 'success': False,
-                'error': f'Expected lift gives a treatment rate of {treatment_cr:.1f}%. It must be between 0% and 100%.'
+                'error': f'Typical change must be above 0% and at most {largest*100:.1f}% for this baseline.'
             }), 400
 
         start_date = datetime.date.fromisoformat(start_date_str)
@@ -51,7 +53,7 @@ def calculate():
 
         experiments = create_mock_data(
             baseline_cr=baseline_cr/100,
-            expected_lift=expected_lift/100,
+            lift=draw_lifts(typical_lift/100, baseline_cr/100, NUM_SIMS),
             daily_sample_size=daily_traffic,
             num_days=NUM_DAYS,
             num_sims=NUM_SIMS

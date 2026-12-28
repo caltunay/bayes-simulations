@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
-import { findProblem, treatmentRate, type Inputs } from "@/lib/simulation"
+import { findProblem, type Inputs } from "@/lib/simulation"
 
 type NumberKey = Exclude<keyof Inputs, "start_date">
 
@@ -19,8 +19,9 @@ type Props = {
 
 export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
   const problem = findProblem(inputs)
-  const { baseline_cr, mde } = inputs
+  const { baseline_cr, mde, typical_lift } = inputs
   const margin = (baseline_cr * mde) / 100
+  const spread = (baseline_cr * typical_lift) / 100
 
   const numberInput = (key: NumberKey, step: number) => (
     <Input
@@ -72,10 +73,10 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
         >
           {sliderField("baseline_cr", "Baseline conversion rate", "Your conversion rate today.", 1, 99, 0.1)}
           {sliderField(
-            "expected_lift",
-            "Expected lift",
-            problem ? "Relative to the baseline." : `${baseline_cr}% becomes ${treatmentRate(inputs).toFixed(1)}%.`,
-            -50, 100, 1
+            "typical_lift",
+            "Typical change, up or down",
+            problem ? "Relative to the baseline." : `Most changes land between ${(baseline_cr - spread).toFixed(1)}% and ${(baseline_cr + spread).toFixed(1)}%. Up and down are equally likely.`,
+            1, 100, 1
           )}
           {sliderField(
             "mde",

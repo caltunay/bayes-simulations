@@ -13,7 +13,7 @@ export const OUTCOME_LABELS: Record<Outcome, string> = {
 export type Inputs = {
   baseline_cr: number
   mde: number
-  expected_lift: number
+  typical_lift: number
   daily_traffic: number
   start_date: string
 }
@@ -41,21 +41,16 @@ export type Simulation = {
 
 /** The first problem with the inputs, or null when they can be simulated. */
 export function findProblem(inputs: Inputs): string | null {
-  const { baseline_cr, mde, expected_lift, daily_traffic, start_date } = inputs
+  const { baseline_cr, mde, typical_lift, daily_traffic, start_date } = inputs
   if (!(baseline_cr > 0 && baseline_cr < 100)) return "Baseline rate must be between 0% and 100%."
   if (!(mde > 0)) return "Smallest change that matters must be above 0%."
-  if (Number.isNaN(expected_lift)) return "Enter an expected lift."
-  const treatment = treatmentRate(inputs)
-  if (treatment < 0 || treatment > 100) {
-    return `That lift gives a treatment rate of ${treatment.toFixed(1)}%. It must be between 0% and 100%.`
-  }
+  if (!(typical_lift > 0)) return "Typical change must be above 0%."
+  // The rate has to stay between 0% and 100% in both directions
+  const largest = Math.min(100, (100 * (100 - baseline_cr)) / baseline_cr)
+  if (typical_lift > largest) return `Typical change can be at most ${Math.floor(largest * 10) / 10}% for this baseline.`
   if (!(Number.isInteger(daily_traffic) && daily_traffic >= 1)) return "Daily visitors must be a whole number, 1 or more."
   if (!start_date) return "Pick a start date."
   return null
-}
-
-export function treatmentRate({ baseline_cr, expected_lift }: Pick<Inputs, "baseline_cr" | "expected_lift">) {
-  return baseline_cr * (1 + expected_lift / 100)
 }
 
 export async function simulate(inputs: Inputs): Promise<Simulation> {

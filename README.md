@@ -7,12 +7,12 @@ App running at: https://bayes-simulations-production.up.railway.app
 ### Input Parameters
 - **Control/Variant A Conversion Rate**: Enter the baseline conversion rate for the control group or variant A.
 - **Smallest Change That Matters**: Enter the smallest relative change you care about. 10% on a 10% baseline means 9% to 11% counts as the same.
-- **Expected Lift**: Enter the relative lift you expect. 20% on a 10% baseline means 12%.
+- **Typical Change**: Enter how big a change usually is, up or down. 20% on a 10% baseline means about two in three changes land between 8% and 12%.
 - **Daily Visitors**: Enter the daily visitors per variant (control and treatment group).
 - **Experiment Start Date**: Enter the start date of your experiment.
 
 ### Simulation Details
-This simulation uses the lift you expect for the treatment. It will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least 14 days to ensure meaningful results.
+Each simulated test gets its own true change, drawn from a normal distribution centred on zero, so better and worse are equally likely. The typical change is its standard deviation, and it affects the wait. The simulation will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least 14 days to ensure meaningful results.
 
 The main result is the day by which 80% of the simulated tests have finished.
 
