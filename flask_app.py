@@ -50,10 +50,9 @@ def calculate():
             experiment_data_list.append(df)
             
             # Collect daily plots from this simulation
-            if hasattr(df, 'daily_plots'):
-                for plot_data in df.daily_plots:
-                    plot_data['simulation'] = sim_num
-                    all_daily_plots.append(plot_data)
+            for plot_data in df.attrs['daily_plots']:
+                plot_data['simulation'] = sim_num
+                all_daily_plots.append(plot_data)
             
             # Send progress update
             progress = {
@@ -110,7 +109,7 @@ def generate_plot_data(d_list, rope_thresholds=(.05, .95)):
     fig, ax1 = plt.subplots(figsize=(12, 6))
 
     # Plot data for each simulation
-    color_map = plt.cm.get_cmap("tab10", len(d_list))
+    color_map = plt.get_cmap("tab10", len(d_list))
     for idx, d in enumerate(d_list):
         color = color_map(idx)
         dates = [date.strftime('%Y-%m-%d') for date in d['date']]
