@@ -13,7 +13,9 @@ export const OUTCOME_LABELS: Record<Outcome, string> = {
 export type Inputs = {
   baseline_cr: number
   mde: number
-  typical_lift: number
+  lift_known: boolean
+  expected_lift: number // used when the lift is known
+  typical_lift: number // used when it is not
   total_traffic: number
   test_share: number
   variants: number
@@ -35,6 +37,7 @@ export type Simulation = {
   wait: Wait
   more_traffic: { wait: Wait }
   larger_mde: { value: number; wait: Wait }
+  by_lift: { lift: number; wait: Wait }[]
   example: {
     outcome: Outcome
     points: { day: number; date: string; mean: number; low: number; high: number; in_rope: number }[]
@@ -48,13 +51,21 @@ export type Simulation = {
 
 /** The first problem with the inputs, or null when they can be simulated. */
 export function findProblem(inputs: Inputs): string | null {
-  const { baseline_cr, mde, typical_lift, total_traffic, test_share, variants, min_days, certainty, start_date, max_weeks } = inputs
+  const { baseline_cr, mde, lift_known, expected_lift, typical_lift, total_traffic, test_share, variants, min_days, certainty, start_date, max_weeks } = inputs
   if (!(baseline_cr > 0 && baseline_cr < 100)) return "Baseline rate must be between 0% and 100%."
   if (!(mde > 0)) return "Smallest change that matters must be above 0%."
-  if (!(typical_lift > 0)) return "Typical change must be above 0%."
-  // The rate has to stay between 0% and 100% in both directions
-  const largest = Math.min(100, (100 * (100 - baseline_cr)) / baseline_cr)
-  if (typical_lift > largest) return `Typical change can be at most ${Math.floor(largest * 10) / 10}% for this baseline.`
+  if (lift_known) {
+    if (Number.isNaN(expected_lift)) return "Enter the lift you want to detect."
+    const treatment = treatmentRate(inputs)
+    if (treatment < 0 || treatment > 100) {
+      return `That lift gives a treatment rate of ${treatment.toFixed(1)}%. It must be between 0% and 100%.`
+    }
+  } else {
+    if (!(typical_lift > 0)) return "Typical change must be above 0%."
+    // The rate has to stay between 0% and 100% in both directions
+    const largest = Math.min(100, (100 * (100 - baseline_cr)) / baseline_cr)
+    if (typical_lift > largest) return `Typical change can be at most ${Math.floor(largest * 10) / 10}% for this baseline.`
+  }
   if (!(total_traffic > 0)) return "Daily visitors must be above 0."
   if (!(test_share > 0 && test_share <= 100)) return "Share in the test must be above 0% and at most 100%."
   if (!(Number.isInteger(variants) && variants >= 2 && variants <= 10)) return "Variants must be a whole number, from 2 to 10."
@@ -65,6 +76,15 @@ export function findProblem(inputs: Inputs): string | null {
   if (!(certainty >= 80 && certainty <= 99)) return "Certainty must be between 80% and 99%."
   if (!start_date) return "Pick a start date."
   return null
+}
+
+export function treatmentRate({ baseline_cr, expected_lift }: Inputs) {
+  return baseline_cr * (1 + expected_lift / 100)
+}
+
+/** A relative lift with its sign, such as +20%. */
+export function signedPercent(lift: number) {
+  return `${lift > 0 ? "+" : ""}${Number(lift.toFixed(1))}%`
 }
 
 /** Visitors each variant gets per day. Traffic is split evenly. */
@@ -91,9 +111,11 @@ export function weeksLabel(weeks: number) {
 
 /** Everything the server needs. The longest wait only changes how results are shown. */
 export function simulationKey(inputs: Inputs) {
-  const { baseline_cr, typical_lift, mde, min_days, certainty, start_date } = inputs
+  const { baseline_cr, lift_known, expected_lift, typical_lift, mde, min_days, certainty, start_date } = inputs
   return JSON.stringify({
-    baseline_cr, typical_lift, mde, min_days, certainty, start_date, daily_traffic: visitorsPerVariant(inputs),
+    baseline_cr, mde, min_days, certainty, start_date, lift_known,
+    lift: lift_known ? expected_lift : typical_lift,
+    daily_traffic: visitorsPerVariant(inputs),
   })
 }
 

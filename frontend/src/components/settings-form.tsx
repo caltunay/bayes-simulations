@@ -7,9 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
-import { findProblem, visitorsPerVariant, type Inputs } from "@/lib/simulation"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { findProblem, treatmentRate, visitorsPerVariant, type Inputs } from "@/lib/simulation"
 
-type NumberKey = Exclude<keyof Inputs, "start_date">
+type NumberKey = Exclude<keyof Inputs, "start_date" | "lift_known">
 
 type Props = {
   inputs: Inputs
@@ -20,7 +21,7 @@ type Props = {
 
 export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
   const problem = findProblem(inputs)
-  const { baseline_cr, mde, typical_lift } = inputs
+  const { baseline_cr, mde, lift_known, typical_lift } = inputs
   const margin = (baseline_cr * mde) / 100
   const spread = (baseline_cr * typical_lift) / 100
 
@@ -81,12 +82,32 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
           }}
         >
           {sliderField("baseline_cr", "Baseline conversion rate", "Your conversion rate today.", 1, 99, 0.1)}
-          {sliderField(
-            "typical_lift",
-            "Typical change, up or down",
-            problem ? "Relative to the baseline." : `Most changes land between ${(baseline_cr - spread).toFixed(1)}% and ${(baseline_cr + spread).toFixed(1)}%. Up and down are equally likely.`,
-            1, 100, 1
-          )}
+          <Tabs
+            value={lift_known ? "known" : "unknown"}
+            onValueChange={(value) => onChange({ ...inputs, lift_known: value === "known" })}
+            className="gap-4"
+          >
+            <TabsList className="w-full">
+              <TabsTrigger value="unknown">Lift unknown</TabsTrigger>
+              <TabsTrigger value="known">Lift known</TabsTrigger>
+            </TabsList>
+            <TabsContent value="unknown">
+              {sliderField(
+                "typical_lift",
+                "Typical change, up or down",
+                problem ? "Relative to the baseline." : `Most changes land between ${(baseline_cr - spread).toFixed(1)}% and ${(baseline_cr + spread).toFixed(1)}%. Up and down are equally likely.`,
+                1, 100, 1
+              )}
+            </TabsContent>
+            <TabsContent value="known">
+              {sliderField(
+                "expected_lift",
+                "Lift to detect",
+                problem ? "Relative to the baseline." : `${baseline_cr}% becomes ${treatmentRate(inputs).toFixed(1)}%.`,
+                -50, 100, 1
+              )}
+            </TabsContent>
+          </Tabs>
           {sliderField(
             "mde",
             "Smallest change that matters",

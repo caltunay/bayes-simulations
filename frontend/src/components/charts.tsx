@@ -1,10 +1,10 @@
 import {
-  Area, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, XAxis, YAxis,
+  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, LabelList, XAxis, YAxis,
 } from "recharts"
 
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart"
 import {
-  FINISHES, OUTCOME_LABELS, dateOfDay, percent, points, weeksLabel, type Outcome, type Simulation, type Wait,
+  FINISHES, OUTCOME_LABELS, dateOfDay, percent, points, sharesByDay, signedPercent, weeksLabel, type Outcome, type Simulation, type Wait,
 } from "@/lib/simulation"
 
 const config = {
@@ -103,6 +103,50 @@ export function ChanceChart({ wait, startDate, maxWeeks }: { wait: Wait; startDa
         />
         <Line dataKey="total" type="linear" stroke="var(--foreground)" strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
+    </ChartContainer>
+  )
+}
+
+export function DaysByLiftChart({ rows, maxWeeks }: { rows: Simulation["by_lift"]; maxWeeks: number }) {
+  const data = rows.map(({ lift, wait }) => ({
+    lift: signedPercent(lift),
+    days: wait.target_day ?? wait.max_days,
+    reached: wait.target_day !== null,
+    label: wait.target_day ? String(wait.target_day) : `${wait.max_days}+`,
+    needed: wait.target_day ? `${wait.target_day} days` : `Over ${wait.max_days} days`,
+    chance: sharesByDay(wait, maxWeeks * 7).total,
+    target: wait.target_chance,
+  }))
+
+  return (
+    <ChartContainer config={config} className={size}>
+      <BarChart data={data} margin={margins} accessibilityLayer>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="lift" tickLine={false} axisLine={false} tickMargin={8} />
+        <YAxis domain={[0, 365]} ticks={[0, 90, 180, 270, 360]} tickLine={false} axisLine={false} width={44} />
+        <ChartTooltip
+          cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+          content={({ active, payload }) => {
+            const row = active && payload?.[0]?.payload as (typeof data)[number] | undefined
+            if (!row) return null
+            return (
+              <TooltipBox
+                title={`True lift of ${row.lift}`}
+                rows={[
+                  { label: `Wait for ${percent(row.target)}`, value: row.needed },
+                  { label: `Chance in ${weeksLabel(maxWeeks)}`, value: percent(row.chance) },
+                ]}
+              />
+            )
+          }}
+        />
+        <Bar dataKey="days" maxBarSize={36} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+          {data.map((row) => (
+            <Cell key={row.lift} fill="var(--primary)" fillOpacity={row.reached ? 1 : 0.3} />
+          ))}
+          <LabelList dataKey="label" position="top" fill="var(--foreground)" fontSize={12} />
+        </Bar>
+      </BarChart>
     </ChartContainer>
   )
 }

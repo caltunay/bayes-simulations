@@ -1,9 +1,9 @@
-import { ChanceChart, ExampleChart, OutcomeDot, RopeChart } from "@/components/charts"
+import { ChanceChart, DaysByLiftChart, ExampleChart, OutcomeDot, RopeChart } from "@/components/charts"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, visitorsPerVariant, weeksLabel,
+  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, signedPercent, visitorsPerVariant, weeksLabel,
   type Inputs, type Outcome, type Simulation, type Wait,
 } from "@/lib/simulation"
 
@@ -39,8 +39,8 @@ function daysNeeded({ target_day, max_days }: Wait) {
 type Props = { simulation: Simulation; inputs: Inputs; maxWeeks: number }
 
 export function Results({ simulation, inputs, maxWeeks }: Props) {
-  const { wait, more_traffic, larger_mde, num_sims, example, rope_lines, threshold } = simulation
-  const { start_date, typical_lift, mde } = inputs
+  const { wait, more_traffic, larger_mde, by_lift, num_sims, example, rope_lines, threshold } = simulation
+  const { start_date, lift_known, expected_lift, typical_lift, mde } = inputs
   const deadline = maxWeeks * 7
   const shares = sharesByDay(wait, deadline)
   const seen = OUTCOMES.filter((name) => shares[name] > 0)
@@ -61,7 +61,10 @@ export function Results({ simulation, inputs, maxWeeks }: Props) {
             <p className="text-5xl font-semibold tracking-tight sm:text-6xl">{percent(shares.total)} chance</p>
             <p className="text-muted-foreground">of a clear result by {dateOfDay(start_date, deadline)}.</p>
             <p className="text-sm text-muted-foreground">
-              This assumes a typical change of {typical_lift}%, up or down. A different size gives a different wait.
+              {lift_known
+                ? `This assumes the true lift is exactly ${signedPercent(expected_lift)}.`
+                : `This assumes a typical change of ${typical_lift}%, up or down.`}{" "}
+              A different size gives a different wait.
             </p>
           </div>
           <dl className="grid gap-4 border-t pt-6 sm:grid-cols-3">
@@ -99,6 +102,19 @@ export function Results({ simulation, inputs, maxWeeks }: Props) {
               ))}
             </TableBody>
           </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Days needed for each lift</CardTitle>
+          <CardDescription>
+            The wait for an {target} chance, if the true lift is exactly this size. Lifts close to {mde}% up or down take
+            longest, because they sit on the edge of what matters.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DaysByLiftChart rows={by_lift} maxWeeks={maxWeeks} />
         </CardContent>
       </Card>
 
