@@ -19,7 +19,7 @@ const DEFAULTS: Inputs = {
   total_traffic: 200,
   test_share: 100,
   variants: 2,
-  min_days: 7,
+  min_days: 14,
   certainty: 95,
   max_weeks: 4,
   start_date: new Date().toLocaleDateString("en-CA"), // yyyy-mm-dd, in local time

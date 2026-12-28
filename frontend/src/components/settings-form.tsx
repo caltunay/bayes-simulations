@@ -135,7 +135,7 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
               </p>
             )}
             {smallField("max_weeks", "Longest wait, weeks", "Updates results at once.")}
-            {smallField("min_days", "Minimum run, days", "7 covers a full week.")}
+            {smallField("min_days", "Minimum run, days", "14 covers two full weeks.")}
           </div>
           <Accordion type="single" collapsible>
             <AccordionItem value="advanced">
