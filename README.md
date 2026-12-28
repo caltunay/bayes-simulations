@@ -12,7 +12,9 @@ App running at: <add url>
 - **Experiment Start Date**: Enter the start date of your experiment.
 
 ### Simulation Details
-This simulation uses the lift you expect for the treatment. It will run 1,000 simulations over the course of a month but will stop early if conclusive results are found. However, it will always run for at least 14 days to ensure meaningful results.
+This simulation uses the lift you expect for the treatment. It will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least 14 days to ensure meaningful results.
+
+The main result is the day by which 80% of the simulated tests have finished.
 
 Happy experimenting!
 

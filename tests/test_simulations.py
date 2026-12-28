@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import flask_app
 from mock_data import create_mock_data
-from simulations_flask import MIN_DAYS, simulate_experiments
+from simulations_flask import MIN_DAYS, chance_of_finishing, first_day_reaching, simulate_experiments
 
 
 class SimulationTest(unittest.TestCase):
@@ -41,6 +41,14 @@ class SimulationTest(unittest.TestCase):
     def test_no_test_stops_before_the_minimum(self):
         _, result = self.run_sims(.4)
         self.assertEqual(result['stop_day'].min(), MIN_DAYS + 1)
+
+    def test_chance_counts_tests_that_never_finish(self):
+        _, result = self.run_sims(.1, traffic=100)
+        total = sum(chance_of_finishing(result).values())
+        self.assertAlmostEqual(total[-1], result['finished'].mean())
+        self.assertLess(total[-1], .8)
+        self.assertIsNone(first_day_reaching(total, .8))
+        self.assertTrue(np.all(np.diff(total) >= -1e-9))
 
     def test_calculate(self):
         client = flask_app.app.test_client()
