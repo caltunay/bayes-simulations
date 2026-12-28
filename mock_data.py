@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 
-def create_mock_data(baseline_cr=.1, mde=.01, daily_sample_size=100, num_days=30, noise_level=5, start_date='2025-01-01'):
+def create_mock_data(baseline_cr=.1, expected_lift=.2, daily_sample_size=100, num_days=30, noise_level=5, start_date='2025-01-01'):
     # lists to hold the data
     groups = []
     conversions = []
@@ -22,8 +22,8 @@ def create_mock_data(baseline_cr=.1, mde=.01, daily_sample_size=100, num_days=30
             if group == 'control':
                 conversion_rate = baseline_cr
             else:
-                # apply practical significance itself to treatment
-                conversion_rate = baseline_cr * (1 + mde)
+                # expected_lift is relative: .2 turns a 10% rate into 12%
+                conversion_rate = baseline_cr * (1 + expected_lift)
             
             # simulate conversion using binom distribution
             conversion = np.random.binomial(observation_count, conversion_rate)

@@ -25,8 +25,16 @@ def calculate():
         data = request.get_json()
         baseline_cr = float(data.get('baseline_cr', 10))
         mde = float(data.get('mde', 1))
+        expected_lift = float(data.get('expected_lift', 20))
         daily_traffic = int(data.get('daily_traffic', 100))
         start_date_str = data.get('start_date', datetime.date.today().isoformat())
+        
+        treatment_cr = baseline_cr * (1 + expected_lift/100)
+        if not 0 <= treatment_cr <= 100:
+            return jsonify({
+                'success': False,
+                'error': f'Expected lift gives a treatment rate of {treatment_cr:.1f}%. It must be between 0% and 100%.'
+            }), 400
         
         # Parse start date
         start_date = datetime.datetime.strptime(start_date_str, '%Y-%m-%d').date()
@@ -42,7 +50,7 @@ def calculate():
             # Create mock data and simulate experiment
             mock_data = create_mock_data(
                 baseline_cr=baseline_cr/100, 
-                mde=mde/100, 
+                expected_lift=expected_lift/100, 
                 daily_sample_size=daily_traffic, 
                 start_date=start_date.isoformat()
             )

@@ -175,8 +175,8 @@
         </div>
 
         <div class="disclaimer">
-            <strong>Disclaimer:</strong> This simulation generates mock data for two variants (control and treatment) over 30 days where means' difference are around practical significance with some noise.
-            It simulates a worst-case scenario with daily updated priors to determine if a 
+            <strong>Disclaimer:</strong> This simulation generates mock data for two variants (control and treatment) over 30 days, using the lift you expect plus some noise.
+            It updates the result daily to determine if a 
             Bayesian A/B test can reach a conclusive result within the specified practical significance level.
         </div>
 
@@ -197,6 +197,12 @@
                         <label for="mde">Practical Significance (%)</label>
                         <input type="range" id="mde" min="1" max="50" step="0.1" value="1">
                         <div class="slider-value" id="mde_value">1.0%</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="expected_lift">Expected Lift (%, relative to baseline)</label>
+                        <input type="range" id="expected_lift" min="-50" max="100" step="1" value="20">
+                        <div class="slider-value" id="expected_lift_value"></div>
                     </div>
 
                     <div class="form-group">
@@ -247,9 +253,21 @@
         // Set today's date as default
         document.getElementById('start_date').value = new Date().toISOString().split('T')[0];
 
+        // Show the treatment rate that the expected lift leads to
+        function updateLift() {
+            const baseline = parseFloat(document.getElementById('baseline_cr').value);
+            const lift = parseFloat(document.getElementById('expected_lift').value);
+            const treatment = baseline * (1 + lift / 100);
+            document.getElementById('expected_lift_value').textContent =
+                `${lift}% (${baseline.toFixed(1)}% to ${treatment.toFixed(1)}%)`;
+        }
+        updateLift();
+        document.getElementById('expected_lift').addEventListener('input', updateLift);
+
         // Update slider values in real-time
         document.getElementById('baseline_cr').addEventListener('input', function() {
             document.getElementById('baseline_cr_value').textContent = parseFloat(this.value).toFixed(1) + '%';
+            updateLift();
         });
 
         document.getElementById('mde').addEventListener('input', function() {
@@ -274,6 +292,7 @@
             const formData = {
                 baseline_cr: parseFloat(document.getElementById('baseline_cr').value),
                 mde: parseFloat(document.getElementById('mde').value),
+                expected_lift: parseFloat(document.getElementById('expected_lift').value),
                 daily_traffic: parseInt(document.getElementById('daily_traffic').value),
                 start_date: document.getElementById('start_date').value
             };
