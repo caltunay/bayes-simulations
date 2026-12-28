@@ -1,12 +1,13 @@
 import type { ReactNode } from "react"
 import { Loader2 } from "lucide-react"
 
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
-import { findProblem, type Inputs } from "@/lib/simulation"
+import { findProblem, visitorsPerVariant, type Inputs } from "@/lib/simulation"
 
 type NumberKey = Exclude<keyof Inputs, "start_date">
 
@@ -57,6 +58,14 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
     </div>
   )
 
+  const smallField = (key: NumberKey, label: string, hint: string) => (
+    <div className="grid content-start gap-2">
+      <Label htmlFor={key}>{label}</Label>
+      {numberInput(key, 1)}
+      <p id={`${key}_hint`} className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  )
+
   return (
     <Card className="lg:sticky lg:top-6">
       <CardHeader>
@@ -86,17 +95,10 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
               : `${(baseline_cr - margin).toFixed(2)}% to ${(baseline_cr + margin).toFixed(2)}% counts as the same.`,
             1, 50, 0.1
           )}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-6">
-            <div className="col-span-2 grid content-start gap-2">
-              <Label htmlFor="max_weeks">Longest you can wait, in weeks</Label>
-              {numberInput("max_weeks", 1)}
-              <p id="max_weeks_hint" className="text-xs text-muted-foreground">Results update as you change this.</p>
-            </div>
-            <div className="grid content-start gap-2">
-              <Label htmlFor="daily_traffic">Daily visitors</Label>
-              {numberInput("daily_traffic", 1)}
-              <p id="daily_traffic_hint" className="text-xs text-muted-foreground">Per variant.</p>
-            </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+            {smallField("total_traffic", "Daily visitors", "All who could join.")}
+            {smallField("test_share", "Share in test, %", "Of those visitors.")}
+            {smallField("variants", "Variants", "Including control.")}
             <div className="grid content-start gap-2">
               <Label htmlFor="start_date">Start date</Label>
               <Input
@@ -106,7 +108,22 @@ export function SettingsForm({ inputs, onChange, onSubmit, loading }: Props) {
                 onChange={(event) => onChange({ ...inputs, start_date: event.target.value })}
               />
             </div>
+            {!problem && (
+              <p className="col-span-2 text-xs text-muted-foreground">
+                Each variant gets about {Math.round(visitorsPerVariant(inputs)).toLocaleString("en-GB")} visitors a day.
+              </p>
+            )}
+            {smallField("max_weeks", "Longest wait, weeks", "Updates results at once.")}
+            {smallField("min_days", "Minimum run, days", "7 covers a full week.")}
           </div>
+          <Accordion type="single" collapsible>
+            <AccordionItem value="advanced">
+              <AccordionTrigger className="py-0">Advanced</AccordionTrigger>
+              <AccordionContent className="pt-5 pb-0">
+                {sliderField("certainty", "Certainty needed", "Higher means fewer wrong calls, but a longer wait.", 80, 99, 1)}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
           {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
           <Button type="submit" size="lg" disabled={loading || problem !== null}>
             {loading && <Loader2 className="animate-spin" />}

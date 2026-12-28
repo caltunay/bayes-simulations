@@ -8,12 +8,16 @@ App running at: https://bayes-simulations-production.up.railway.app
 - **Control/Variant A Conversion Rate**: Enter the baseline conversion rate for the control group or variant A.
 - **Smallest Change That Matters**: Enter the smallest relative change you care about. 10% on a 10% baseline means 9% to 11% counts as the same.
 - **Typical Change**: Enter how big a change usually is, up or down. 20% on a 10% baseline means about two in three changes land between 8% and 12%.
-- **Daily Visitors**: Enter the daily visitors per variant (control and treatment group).
+- **Daily Visitors**: Enter everyone who could join the test each day.
+- **Share in Test**: Enter the share of those visitors who join the test.
+- **Variants**: Enter how many versions you test, including control. Visitors are split evenly, and each variant is compared with control on its own.
+- **Minimum Run**: Enter the fewest days the test must run. 7 covers a full week.
+- **Certainty Needed** (Advanced): Enter how sure the test must be before it ends. The default is 95%.
 - **Longest Wait**: Enter how many weeks you can wait, from 1 to 52.
 - **Experiment Start Date**: Enter the start date of your experiment.
 
 ### Simulation Details
-Each simulated test gets its own true change, drawn from a normal distribution centred on zero, so better and worse are equally likely. The typical change is its standard deviation, and it affects the wait. The simulation will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least 14 days to ensure meaningful results.
+Each simulated test gets its own true change, drawn from a normal distribution centred on zero, so better and worse are equally likely. The typical change is its standard deviation, and it affects the wait. The simulation will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least your minimum run time.
 
 The main result is the chance of a clear result within your longest wait. The page also shows the wait for an 80% chance, and how more visitors or a larger smallest change would affect it.
 

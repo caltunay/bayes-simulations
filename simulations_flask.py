@@ -4,7 +4,7 @@ import numpy as np
 
 NUM_DRAWS = 20_000
 HDI_PROB = 0.94
-MIN_DAYS = 15
+MIN_DAYS = 7
 THRESHOLD = .95
 MAX_EXAMPLE_POINTS = 60
 MAX_ROPE_LINES = 20
@@ -32,12 +32,13 @@ def difference_cdf(x, mean, variance, third):
     return np.clip(normal_cdf - third / (6 * sd**3) * (z**2 - 1) * density, 0, 1)
 
 
-def simulate_experiments(data, rope_bounds):
+def simulate_experiments(data, rope_bounds, min_days=MIN_DAYS, threshold=THRESHOLD):
     """
     Update every simulated test day by day and find where each one stops.
 
     A Beta(1, 1) prior with binomial data gives an exact Beta posterior:
     Beta(1 + conversions, 1 + non-conversions). No MCMC is needed.
+    No test stops before day min_days. A result needs `threshold` of the posterior to agree.
     Returns arrays with one row per simulation. stop_day counts from 1.
     """
     posterior = {}
@@ -56,15 +57,15 @@ def simulate_experiments(data, rope_bounds):
 
     # A low share in ROPE is not enough to call a difference. With little data the
     # posterior is wide and most of it falls outside ROPE on both sides.
-    conclusive = np.maximum(np.maximum(better, worse), in_rope) >= THRESHOLD
-    conclusive[:, :MIN_DAYS] = False
+    conclusive = np.maximum(np.maximum(better, worse), in_rope) >= threshold
+    conclusive[:, :min_days - 1] = False
     finished = conclusive.any(axis=1)
     num_sims, num_days = in_rope.shape
     stop_day = np.where(finished, conclusive.argmax(axis=1) + 1, num_days)
 
     last = (np.arange(num_sims), stop_day - 1)
     outcome = np.select(
-        [~finished, in_rope[last] >= THRESHOLD, better[last] >= THRESHOLD],
+        [~finished, in_rope[last] >= threshold, better[last] >= threshold],
         ['inconclusive', 'same', 'better'],
         default='worse'
     )

@@ -14,7 +14,11 @@ export type Inputs = {
   baseline_cr: number
   mde: number
   typical_lift: number
-  daily_traffic: number
+  total_traffic: number
+  test_share: number
+  variants: number
+  min_days: number
+  certainty: number
   start_date: string
   max_weeks: number
 }
@@ -29,7 +33,7 @@ export type Wait = {
 
 export type Simulation = {
   wait: Wait
-  more_traffic: { value: number; wait: Wait }
+  more_traffic: { wait: Wait }
   larger_mde: { value: number; wait: Wait }
   example: {
     outcome: Outcome
@@ -44,17 +48,28 @@ export type Simulation = {
 
 /** The first problem with the inputs, or null when they can be simulated. */
 export function findProblem(inputs: Inputs): string | null {
-  const { baseline_cr, mde, typical_lift, daily_traffic, start_date, max_weeks } = inputs
+  const { baseline_cr, mde, typical_lift, total_traffic, test_share, variants, min_days, certainty, start_date, max_weeks } = inputs
   if (!(baseline_cr > 0 && baseline_cr < 100)) return "Baseline rate must be between 0% and 100%."
   if (!(mde > 0)) return "Smallest change that matters must be above 0%."
   if (!(typical_lift > 0)) return "Typical change must be above 0%."
   // The rate has to stay between 0% and 100% in both directions
   const largest = Math.min(100, (100 * (100 - baseline_cr)) / baseline_cr)
   if (typical_lift > largest) return `Typical change can be at most ${Math.floor(largest * 10) / 10}% for this baseline.`
-  if (!(Number.isInteger(daily_traffic) && daily_traffic >= 1)) return "Daily visitors must be a whole number, 1 or more."
+  if (!(total_traffic > 0)) return "Daily visitors must be above 0."
+  if (!(test_share > 0 && test_share <= 100)) return "Share in the test must be above 0% and at most 100%."
+  if (!(Number.isInteger(variants) && variants >= 2 && variants <= 10)) return "Variants must be a whole number, from 2 to 10."
+  if (visitorsPerVariant(inputs) < 1) return "Each variant needs at least 1 visitor a day."
   if (!isValidWait(max_weeks)) return "Longest wait must be a whole number of weeks, from 1 to 52."
+  if (!(Number.isInteger(min_days) && min_days >= 1)) return "Minimum run must be a whole number of days, 1 or more."
+  if (min_days > max_weeks * 7) return "Minimum run is longer than the longest wait."
+  if (!(certainty >= 80 && certainty <= 99)) return "Certainty must be between 80% and 99%."
   if (!start_date) return "Pick a start date."
   return null
+}
+
+/** Visitors each variant gets per day. Traffic is split evenly. */
+export function visitorsPerVariant({ total_traffic, test_share, variants }: Inputs) {
+  return (total_traffic * test_share) / 100 / variants
 }
 
 export function isValidWait(weeks: number) {
@@ -75,8 +90,11 @@ export function weeksLabel(weeks: number) {
 }
 
 /** Everything the server needs. The longest wait only changes how results are shown. */
-export function simulationKey({ max_weeks: _, ...rest }: Inputs) {
-  return JSON.stringify(rest)
+export function simulationKey(inputs: Inputs) {
+  const { baseline_cr, typical_lift, mde, min_days, certainty, start_date } = inputs
+  return JSON.stringify({
+    baseline_cr, typical_lift, mde, min_days, certainty, start_date, daily_traffic: visitorsPerVariant(inputs),
+  })
 }
 
 export async function simulate(inputs: Inputs): Promise<Simulation> {

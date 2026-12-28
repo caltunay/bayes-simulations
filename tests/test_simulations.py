@@ -12,10 +12,10 @@ from simulations_flask import MIN_DAYS, chance_of_finishing, first_day_reaching,
 
 
 class SimulationTest(unittest.TestCase):
-    def run_sims(self, lift, margin=.01, traffic=2000, sims=300, days=30):
+    def run_sims(self, lift, margin=.01, traffic=2000, sims=300, days=30, **rules):
         rng = np.random.default_rng(1)
         data = create_mock_data(.1, lift, traffic, num_days=days, num_sims=sims, rng=rng)
-        return data, simulate_experiments(data, (-margin, margin))
+        return data, simulate_experiments(data, (-margin, margin), **rules)
 
     def test_in_rope_matches_direct_draws(self):
         rng = np.random.default_rng(2)
@@ -49,12 +49,17 @@ class SimulationTest(unittest.TestCase):
             self.assertAlmostEqual(np.mean(lifts > 0), .5, delta=.03)
 
     def test_little_data_is_not_conclusive(self):
-        _, result = self.run_sims(.01, margin=.0001, traffic=100)
+        _, result = self.run_sims(.01, margin=.0001, traffic=100, min_days=16)
         self.assertGreater(np.mean(result['outcome'] == 'inconclusive'), .7)
 
     def test_no_test_stops_before_the_minimum(self):
-        _, result = self.run_sims(.4)
-        self.assertEqual(result['stop_day'].min(), MIN_DAYS + 1)
+        for min_days in (1, 7, 14):
+            _, result = self.run_sims(3, min_days=min_days)
+            self.assertEqual(result['stop_day'].min(), min_days)
+
+    def test_more_certainty_takes_longer(self):
+        waits = [self.run_sims(.2, threshold=threshold)[1]['stop_day'].mean() for threshold in (.8, .95, .99)]
+        self.assertEqual(waits, sorted(waits))
 
     def test_chance_counts_tests_that_never_finish(self):
         _, result = self.run_sims(.1, traffic=100)
@@ -79,6 +84,8 @@ class SimulationTest(unittest.TestCase):
             self.assertLess(point['mean'], point['high'])
         response = client.post('/calculate', json={'baseline_cr': 90, 'typical_lift': 50})
         self.assertEqual(response.status_code, 400)
+        for bad in ({'certainty': 50}, {'min_days': 0}, {'daily_traffic': 0}):
+            self.assertEqual(client.post('/calculate', json=bad).status_code, 400)
 
 
 if __name__ == '__main__':

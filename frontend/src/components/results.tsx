@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, weeksLabel,
+  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, visitorsPerVariant, weeksLabel,
   type Inputs, type Outcome, type Simulation, type Wait,
 } from "@/lib/simulation"
 
@@ -40,14 +40,14 @@ type Props = { simulation: Simulation; inputs: Inputs; maxWeeks: number }
 
 export function Results({ simulation, inputs, maxWeeks }: Props) {
   const { wait, more_traffic, larger_mde, num_sims, example, rope_lines, threshold } = simulation
-  const { start_date, typical_lift, daily_traffic, mde } = inputs
+  const { start_date, typical_lift, mde } = inputs
   const deadline = maxWeeks * 7
   const shares = sharesByDay(wait, deadline)
   const seen = OUTCOMES.filter((name) => shares[name] > 0)
   const target = percent(wait.target_chance)
   const options = [
     { label: "Your settings", wait },
-    { label: `${more_traffic.value.toLocaleString("en-GB")} daily visitors, not ${daily_traffic.toLocaleString("en-GB")}`, wait: more_traffic.wait },
+    { label: "Twice the visitors", wait: more_traffic.wait },
     { label: `Smallest change of ${Number(larger_mde.value.toFixed(1))}%, not ${mde}%`, wait: larger_mde.wait },
   ]
   const tableDays = [...new Set([deadline, 30, 60, 90, 180, 365])].sort((a, b) => a - b)
@@ -67,7 +67,7 @@ export function Results({ simulation, inputs, maxWeeks }: Props) {
           <dl className="grid gap-4 border-t pt-6 sm:grid-cols-3">
             <Stat label={`For an ${target} chance, wait`} value={daysNeeded(wait)} />
             <Stat label="Half finish by" value={wait.median_day ? `Day ${wait.median_day}` : "Not reached"} />
-            <Stat label={`Visitors per variant in ${weeksLabel(maxWeeks)}`} value={(daily_traffic * deadline).toLocaleString("en-GB")} />
+            <Stat label={`Visitors per variant in ${weeksLabel(maxWeeks)}`} value={Math.round(visitorsPerVariant(inputs) * deadline).toLocaleString("en-GB")} />
           </dl>
         </CardContent>
       </Card>
