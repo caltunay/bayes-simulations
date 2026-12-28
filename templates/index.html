@@ -194,9 +194,9 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="mde">Practical Significance (%)</label>
-                        <input type="range" id="mde" min="1" max="50" step="0.1" value="1">
-                        <div class="slider-value" id="mde_value">1.0%</div>
+                        <label for="mde">Practical Significance (%, relative to baseline)</label>
+                        <input type="range" id="mde" min="1" max="50" step="0.1" value="10">
+                        <div class="slider-value" id="mde_value"></div>
                     </div>
 
                     <div class="form-group">
@@ -264,15 +264,24 @@
         updateLift();
         document.getElementById('expected_lift').addEventListener('input', updateLift);
 
+        // Show the range of rates that counts as "no real difference"
+        function updateMargin() {
+            const baseline = parseFloat(document.getElementById('baseline_cr').value);
+            const mde = parseFloat(document.getElementById('mde').value);
+            const margin = baseline * mde / 100;
+            document.getElementById('mde_value').textContent =
+                `${mde.toFixed(1)}% (${(baseline - margin).toFixed(2)}% to ${(baseline + margin).toFixed(2)}% counts as the same)`;
+        }
+        updateMargin();
+        document.getElementById('mde').addEventListener('input', updateMargin);
+
         // Update slider values in real-time
         document.getElementById('baseline_cr').addEventListener('input', function() {
             document.getElementById('baseline_cr_value').textContent = parseFloat(this.value).toFixed(1) + '%';
             updateLift();
+            updateMargin();
         });
 
-        document.getElementById('mde').addEventListener('input', function() {
-            document.getElementById('mde_value').textContent = parseFloat(this.value).toFixed(1) + '%';
-        });
 
         // Handle form submission
         document.getElementById('calculationForm').addEventListener('submit', function(e) {
