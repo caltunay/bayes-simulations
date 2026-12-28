@@ -4,7 +4,7 @@ import {
 
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart"
 import {
-  FINISHES, OUTCOME_LABELS, dateOfDay, percent, points, type Outcome, type Simulation,
+  FINISHES, OUTCOME_LABELS, dateOfDay, percent, points, weeksLabel, type Outcome, type Simulation, type Wait,
 } from "@/lib/simulation"
 
 const config = {
@@ -51,16 +51,17 @@ function TooltipBox({ title, rows }: { title: string; rows: { label: string; val
   )
 }
 
-export function ChanceChart({ wait, startDate }: { wait: Simulation["wait"]; startDate: string }) {
-  const { chances, target_chance, target_day } = wait
+export function ChanceChart({ wait, startDate, maxWeeks }: { wait: Wait; startDate: string; maxWeeks: number }) {
+  const { chances, target_chance } = wait
+  const deadline = maxWeeks * 7
   const data = chances.better.map((_, index) => {
     const row = { day: index + 1, better: chances.better[index], worse: chances.worse[index], same: chances.same[index] }
     return { ...row, total: row.better + row.worse + row.same }
   })
-  // Stop the axis a little after the curve flattens out
+  // Stop the axis a little after the curve flattens out, but always show the longest wait
   const flat = Math.min(data[data.length - 1].total, 0.99)
   const flatDay = data.findIndex((row) => row.total >= flat) + 1
-  const end = Math.min(data.length, Math.max(30, Math.round(flatDay * 1.1)))
+  const end = Math.min(data.length, Math.max(30, Math.round(Math.max(flatDay, deadline) * 1.1)))
 
   return (
     <ChartContainer config={config} className={size}>
@@ -96,12 +97,10 @@ export function ChanceChart({ wait, startDate }: { wait: Simulation["wait"]; sta
           y={target_chance} {...reference}
           label={{ ...referenceLabel, value: percent(target_chance), position: "insideTopLeft" }}
         />
-        {target_day && (
-          <ReferenceLine
-            x={target_day} {...reference}
-            label={{ ...referenceLabel, value: `Day ${target_day}`, position: "top" }}
-          />
-        )}
+        <ReferenceLine
+          x={deadline} {...reference}
+          label={{ ...referenceLabel, value: weeksLabel(maxWeeks), position: "top" }}
+        />
         <Line dataKey="total" type="linear" stroke="var(--foreground)" strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ChartContainer>

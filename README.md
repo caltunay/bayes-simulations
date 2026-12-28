@@ -9,12 +9,13 @@ App running at: https://bayes-simulations-production.up.railway.app
 - **Smallest Change That Matters**: Enter the smallest relative change you care about. 10% on a 10% baseline means 9% to 11% counts as the same.
 - **Typical Change**: Enter how big a change usually is, up or down. 20% on a 10% baseline means about two in three changes land between 8% and 12%.
 - **Daily Visitors**: Enter the daily visitors per variant (control and treatment group).
+- **Longest Wait**: Enter how many weeks you can wait, from 1 to 52.
 - **Experiment Start Date**: Enter the start date of your experiment.
 
 ### Simulation Details
 Each simulated test gets its own true change, drawn from a normal distribution centred on zero, so better and worse are equally likely. The typical change is its standard deviation, and it affects the wait. The simulation will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least 14 days to ensure meaningful results.
 
-The main result is the day by which 80% of the simulated tests have finished.
+The main result is the chance of a clear result within your longest wait. The page also shows the wait for an 80% chance, and how more visitors or a larger smallest change would affect it.
 
 ### Development
 Flask runs the simulations and serves the front end, which is React with [shadcn/ui](https://ui.shadcn.com) in `frontend/`.
