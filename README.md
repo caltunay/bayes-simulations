@@ -20,7 +20,7 @@ App running at: https://bayes-simulations-production.up.railway.app
 ### Simulation Details
 If the lift is known, every simulated test has that true lift. If not, each one gets its own true change, drawn from a normal distribution centred on zero, so better and worse are equally likely. The typical change is its standard deviation, and it affects the wait. The simulation will run 1,000 simulations of up to a year each, but each one will stop early if conclusive results are found. However, it will always run for at least your minimum run time.
 
-The main result is the chance of a clear result within your longest wait. The page also shows the wait for an 80% chance, and how more visitors or a larger smallest change would affect it, and the days needed for each lift.
+The main result is the chance of a clear result within your longest wait. The page also shows the wait for an 80% chance, and how more visitors or a larger smallest change would affect it, the days needed for each lift, and how often a clear result is wrong.
 
 ### Development
 Flask runs the simulations and serves the front end, which is React with [shadcn/ui](https://ui.shadcn.com) in `frontend/`.

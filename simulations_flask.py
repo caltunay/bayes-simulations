@@ -130,6 +130,30 @@ def chance_of_finishing(result):
     }
 
 
+def wrong_calls(result, true_difference, margin):
+    """
+    Share of simulated tests that ended by each day with a result that is not true, split by result.
+
+    "Better" is true only if the real difference is above the margin, "worse" only if it is
+    below the negative margin, and "same" only if it is inside. "opposite" counts the worst
+    mistakes: better when the treatment is really worse than control, or the reverse.
+    """
+    num_sims, num_days = result['in_rope'].shape
+    difference = np.broadcast_to(true_difference, num_sims)
+    outcome = result['outcome']
+    edge = margin + 1e-12  # a difference of exactly the margin counts as the same
+    wrong = {
+        'better': (outcome == 'better') & (difference <= edge),
+        'worse': (outcome == 'worse') & (difference >= -edge),
+        'same': (outcome == 'same') & (np.abs(difference) > edge),
+        'opposite': ((outcome == 'better') & (difference < 0)) | ((outcome == 'worse') & (difference > 0)),
+    }
+    return {
+        name: np.bincount(result['stop_day'][tests] - 1, minlength=num_days).cumsum() / num_sims
+        for name, tests in wrong.items()
+    }
+
+
 def first_day_reaching(total, chance):
     """First day (from 1) on which `total` reaches `chance`, or None."""
     reached = total >= chance
