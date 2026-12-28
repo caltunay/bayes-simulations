@@ -1,47 +1,19 @@
-import pandas as pd
 import numpy as np
 
-def create_mock_data(baseline_cr=.1, expected_lift=.2, daily_sample_size=100, num_days=30, noise_level=5, start_date='2025-01-01'):
-    # lists to hold the data
-    groups = []
-    conversions = []
-    observations = []
-    dates = []
-    
-    # covnert to datetime
-    current_date = pd.to_datetime(start_date)
-    
-    # generate data series
-    for day in range(num_days):
-        for group in ['control', 'treatment']:
-            # add random noise
-            observation_count = np.random.normal(daily_sample_size, noise_level)
-            observation_count = max(1, int(round(observation_count)))  # Ensure a positive integer
-            
-            # conversion rarte for each group
-            if group == 'control':
-                conversion_rate = baseline_cr
-            else:
-                # expected_lift is relative: .2 turns a 10% rate into 12%
-                conversion_rate = baseline_cr * (1 + expected_lift)
-            
-            # simulate conversion using binom distribution
-            conversion = np.random.binomial(observation_count, conversion_rate)
-            
-            # append data
-            groups.append(group)
-            conversions.append(conversion)
-            observations.append(observation_count)
-            dates.append(current_date)
-        
-        # increment date by day
-        current_date += pd.Timedelta(days=1)
-    
-    df = pd.DataFrame({
-        'group': groups,
-        'conversion': conversions,
-        'observation': observations,
-        'date': dates
-    })
-    
-    return df
+
+def create_mock_data(baseline_cr=.1, expected_lift=.2, daily_sample_size=100, num_days=30, noise_level=5,
+                     num_sims=1, rng=None):
+    """
+    Simulate daily traffic and conversions for both groups.
+
+    expected_lift is relative: .2 turns a 10% rate into 12%.
+    Returns {group: (conversions, observations)}, each an array of shape (num_sims, num_days).
+    """
+    rng = np.random.default_rng() if rng is None else rng
+    rates = {'control': baseline_cr, 'treatment': baseline_cr * (1 + expected_lift)}
+    data = {}
+    for group, rate in rates.items():
+        noisy_traffic = rng.normal(daily_sample_size, noise_level, (num_sims, num_days))
+        observations = np.maximum(1, np.rint(noisy_traffic)).astype(int)
+        data[group] = (rng.binomial(observations, rate), observations)
+    return data
