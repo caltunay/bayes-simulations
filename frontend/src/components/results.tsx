@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, signedPercent, visitorsPerVariant, weeksLabel,
+  FINISHES, OUTCOME_LABELS, dateOfDay, percent, sharesByDay, signedPercent, visitorsPerVariant, weeksLabel, wrongByDay,
   type Inputs, type Outcome, type Simulation, type Wait,
 } from "@/lib/simulation"
 
@@ -43,6 +43,7 @@ export function Results({ simulation, inputs, maxWeeks }: Props) {
   const { start_date, lift_known, expected_lift, typical_lift, mde } = inputs
   const deadline = maxWeeks * 7
   const shares = sharesByDay(wait, deadline)
+  const wrong = wrongByDay(simulation, deadline)
   const seen = OUTCOMES.filter((name) => shares[name] > 0)
   const target = percent(wait.target_chance)
   const options = [
@@ -149,6 +150,39 @@ export function Results({ simulation, inputs, maxWeeks }: Props) {
             ))}
           </ul>
         </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>How often a clear result is wrong</CardTitle>
+          <CardDescription>
+            {wrong.total === null
+              ? `No test has a clear result after ${weeksLabel(maxWeeks)}, so there is nothing to get wrong yet.`
+              : "A result is wrong when the true change does not match it. Some are near misses, such as “better” when the lift is just under your smallest change that matters. A longer minimum run or more certainty lowers these numbers."}
+          </CardDescription>
+        </CardHeader>
+        {wrong.total !== null && (
+          <CardContent className="grid gap-5">
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <Stat label={`Wrong results within ${weeksLabel(maxWeeks)}`} value={percent(wrong.total)} />
+              <Stat label="Wrong direction (better when worse, or reverse)" value={percent(wrong.opposite ?? 0)} />
+            </dl>
+            <ul className="grid gap-3 border-t pt-5 text-sm">
+              {FINISHES.map((name) => {
+                const rate = wrong[name]
+                return (
+                  <li key={name} className="flex items-center gap-2">
+                    <OutcomeDot outcome={name} />
+                    When it says &ldquo;{OUTCOME_LABELS[name].toLowerCase()}&rdquo;
+                    <span className="ml-auto font-semibold tabular-nums">
+                      {rate === null ? "No results yet" : `${percent(rate)} wrong`}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </CardContent>
+        )}
       </Card>
 
       <Card>

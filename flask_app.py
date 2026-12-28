@@ -7,7 +7,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from mock_data import create_mock_data, draw_lifts, max_lift
 from simulations_flask import (
     HDI_PROB, MIN_DAYS, TARGET_CHANCE, THRESHOLD, chance_of_finishing, example_test,
-    first_day_reaching, rope_lines, simulate_experiments
+    first_day_reaching, rope_lines, simulate_experiments, wrong_calls
 )
 
 NUM_SIMS = 1000
@@ -75,7 +75,7 @@ def calculate():
             # The same seed gives every scenario the same true lifts, so they compare fairly
             rng = np.random.default_rng(seed)
             lifts = lift/100 if lift_known else draw_lifts(lift/100, baseline_cr/100, NUM_SIMS, rng)
-            return run_lifts(lifts, traffic, margin, NUM_SIMS, rng)
+            return run_lifts(lifts, traffic, margin, NUM_SIMS, rng), lifts
 
         def run_lifts(lifts, traffic, margin, num_sims, rng):
             experiments = create_mock_data(
@@ -85,7 +85,8 @@ def calculate():
             return simulate_experiments(experiments, (-margin, margin), min_days, threshold)
 
         seed = np.random.SeedSequence().entropy
-        result = run(daily_traffic, margin)
+        result, true_lifts = run(daily_traffic, margin)
+        wrong = wrong_calls(result, baseline_cr/100 * true_lifts, margin)
         larger_mde = mde * MDE_BOOST
 
         by_lift = []
@@ -97,9 +98,10 @@ def calculate():
         return jsonify({
             'success': True,
             'wait': summarise_wait(result),
-            'more_traffic': {'wait': summarise_wait(run(daily_traffic * TRAFFIC_BOOST, margin))},
-            'larger_mde': {'value': larger_mde, 'wait': summarise_wait(run(daily_traffic, margin * MDE_BOOST))},
+            'more_traffic': {'wait': summarise_wait(run(daily_traffic * TRAFFIC_BOOST, margin)[0])},
+            'larger_mde': {'value': larger_mde, 'wait': summarise_wait(run(daily_traffic, margin * MDE_BOOST)[0])},
             'by_lift': by_lift,
+            'wrong': {name: share.round(4).tolist() for name, share in wrong.items()},
             'example': example_test(result, dates),
             'rope_lines': rope_lines(result),
             'num_sims': NUM_SIMS,

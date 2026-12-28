@@ -43,6 +43,8 @@ export type Simulation = {
     points: { day: number; date: string; mean: number; low: number; high: number; in_rope: number }[]
   }
   rope_lines: { outcome: Outcome; in_rope: number[] }[]
+  /** Share of all tests that ended with a false result, by day. */
+  wrong: Record<Finish | "opposite", number[]>
   num_sims: number
   margin: number
   threshold: number
@@ -103,6 +105,20 @@ export function sharesByDay({ chances }: Wait, day: number) {
   const same = chances.same[day - 1]
   const total = better + worse + same
   return { better, worse, same, total, inconclusive: Math.max(0, 1 - total) }
+}
+
+/** Of the results given by a day, the share that is false. Null when there are no results yet. */
+export function wrongByDay({ wait, wrong }: Simulation, day: number) {
+  const ended = sharesByDay(wait, day)
+  const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null)
+  const at = (name: Finish | "opposite") => wrong[name][day - 1]
+  return {
+    better: rate(at("better"), ended.better),
+    worse: rate(at("worse"), ended.worse),
+    same: rate(at("same"), ended.same),
+    total: rate(at("better") + at("worse") + at("same"), ended.total),
+    opposite: rate(at("opposite"), ended.total),
+  }
 }
 
 export function weeksLabel(weeks: number) {

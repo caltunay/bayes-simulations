@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import flask_app
 from mock_data import create_mock_data, draw_lifts, max_lift
-from simulations_flask import MIN_DAYS, chance_of_finishing, first_day_reaching, simulate_experiments
+from simulations_flask import MIN_DAYS, chance_of_finishing, first_day_reaching, simulate_experiments, wrong_calls
 
 
 class SimulationTest(unittest.TestCase):
@@ -68,6 +68,27 @@ class SimulationTest(unittest.TestCase):
         self.assertLess(total[-1], .8)
         self.assertIsNone(first_day_reaching(total, .8))
         self.assertTrue(np.all(np.diff(total) >= -1e-9))
+
+    def test_wrong_calls(self):
+        result = {
+            'in_rope': np.zeros((6, 3)),
+            'stop_day': np.array([1, 2, 2, 3, 3, 3]),
+            'outcome': np.array(['better', 'better', 'worse', 'same', 'same', 'inconclusive']),
+        }
+        # right, near miss, opposite, right, wrong, never finished
+        wrong = wrong_calls(result, np.array([.02, .005, .02, .01, .02, .02]), .01)
+        for name, tests in (('better', [0, 1, 1]), ('worse', [0, 1, 1]), ('same', [0, 0, 1]), ('opposite', [0, 1, 1])):
+            np.testing.assert_allclose(wrong[name], np.array(tests) / 6)
+
+    def test_longer_minimum_and_more_certainty_mean_fewer_wrong_calls(self):
+        lifts = draw_lifts(.2, .1, 3000, np.random.default_rng(3))
+        rates = []
+        for rules in ({}, {'min_days': 21}, {'threshold': .99}):
+            _, result = self.run_sims(lifts, traffic=100, sims=3000, **rules)
+            wrong = wrong_calls(result, .1 * lifts, .01)
+            rates.append(sum(wrong[name][-1] for name in ('better', 'worse', 'same')) / result['finished'].mean())
+        self.assertLess(rates[1], rates[0])
+        self.assertLess(rates[2], rates[0])
 
     def test_calculate(self):
         client = flask_app.app.test_client()
