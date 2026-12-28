@@ -12,7 +12,7 @@ App running at: https://bayes-simulations-production.up.railway.app
 - **Daily Visitors**: Enter everyone who could join the test each day.
 - **Share in Test**: Enter the share of those visitors who join the test.
 - **Variants**: Enter how many versions you test, including control. Visitors are split evenly, and each variant is compared with control on its own.
-- **Minimum Run**: Enter the fewest days the test must run. 7 covers a full week.
+- **Minimum Run**: Enter the fewest days the test must run. The default is 14, which covers two full weeks.
 - **Certainty Needed** (Advanced): Enter how sure the test must be before it ends. The default is 95%.
 - **Longest Wait**: Enter how many weeks you can wait, from 1 to 52.
 - **Experiment Start Date**: Enter the start date of your experiment.
