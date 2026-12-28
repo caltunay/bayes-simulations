@@ -12,6 +12,8 @@ import { cn } from "cn"
 
 const DEFAULTS: Inputs = {
   baseline_cr: 10,
+  lift_known: false,
+  expected_lift: 20,
   typical_lift: 20,
   mde: 10,
   total_traffic: 200,
@@ -103,8 +105,8 @@ export default function App() {
               <AccordionTrigger>How it works</AccordionTrigger>
               <AccordionContent>
                 <ul className="grid list-disc gap-2 pl-5 text-muted-foreground">
-                  <li>Each simulated test gets its own true change, drawn at random around zero. Better and worse are equally likely.</li>
-                  <li>The typical change sets how big those changes are. Bigger changes are found sooner, so it affects the wait.</li>
+                  <li>If you don&rsquo;t know the lift, each simulated test gets its own true change, drawn at random around zero. Better and worse are equally likely, and the typical change sets how big they are.</li>
+                  <li>If you know the lift, every simulated test has that same true lift. This is a classic power analysis.</li>
                   <li>It runs for at least your minimum run time, and stops after a year at the latest.</li>
                   <li>It ends when it is certain enough (95% unless you change it) that the treatment is better, worse, or not different enough to matter.</li>
                   <li>Visitors are split evenly. With more than 2 variants, each one is compared with the control on its own.</li>

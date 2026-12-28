@@ -71,7 +71,7 @@ class SimulationTest(unittest.TestCase):
 
     def test_calculate(self):
         client = flask_app.app.test_client()
-        response = client.post('/calculate', json={'baseline_cr': 10, 'typical_lift': 30, 'daily_traffic': 500})
+        response = client.post('/calculate', json={'baseline_cr': 10, 'lift': 30, 'daily_traffic': 500})
         self.assertEqual(response.status_code, 200)
         wait = response.json['wait']
         self.assertLess(wait['target_day'], flask_app.NUM_DAYS)
@@ -82,10 +82,22 @@ class SimulationTest(unittest.TestCase):
         for point in response.json['example']['points']:
             self.assertLess(point['low'], point['mean'])
             self.assertLess(point['mean'], point['high'])
-        response = client.post('/calculate', json={'baseline_cr': 90, 'typical_lift': 50})
+        response = client.post('/calculate', json={'baseline_cr': 90, 'lift': 50})
         self.assertEqual(response.status_code, 400)
         for bad in ({'certainty': 50}, {'min_days': 0}, {'daily_traffic': 0}):
             self.assertEqual(client.post('/calculate', json=bad).status_code, 400)
+
+    def test_known_lift(self):
+        client = flask_app.app.test_client()
+        body = {'lift_known': True, 'lift': 40, 'daily_traffic': 1000}
+        response = client.post('/calculate', json=body)
+        chances = response.json['wait']['chances']
+        self.assertGreater(chances['better'][-1], .95)
+        days = {row['lift']: row['wait']['target_day'] or flask_app.NUM_DAYS for row in response.json['by_lift']}
+        # Lifts right at the edge of what matters are the slowest to call
+        self.assertGreater(days[10], days[30])
+        self.assertGreater(days[10], days[0])
+        self.assertEqual(client.post('/calculate', json={**body, 'baseline_cr': 90}).status_code, 400)
 
 
 if __name__ == '__main__':

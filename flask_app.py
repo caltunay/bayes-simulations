@@ -14,6 +14,8 @@ NUM_SIMS = 1000
 NUM_DAYS = 365
 TRAFFIC_BOOST = 2
 MDE_BOOST = 1.5
+SIMS_PER_LIFT = 500
+LIFT_STEPS = (-3, -2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2, 3)  # in smallest changes that matter
 
 DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend', 'dist')
 
@@ -32,7 +34,9 @@ def calculate():
         data = request.get_json()
         baseline_cr = float(data.get('baseline_cr', 10))
         mde = float(data.get('mde', 10))
-        typical_lift = float(data.get('typical_lift', 20))
+        lift_known = bool(data.get('lift_known', False))
+        # The one true lift if it is known, otherwise the typical size of a change
+        lift = float(data.get('lift', 20))
         daily_traffic = float(data.get('daily_traffic', 100))  # per variant
         min_days = int(data.get('min_days', MIN_DAYS))
         threshold = float(data.get('certainty', THRESHOLD*100)) / 100
@@ -41,7 +45,14 @@ def calculate():
         if not 0 < baseline_cr < 100:
             return jsonify({'success': False, 'error': 'Baseline rate must be between 0% and 100%.'}), 400
         largest = max_lift(baseline_cr/100)
-        if not 0 < typical_lift/100 <= largest + 1e-9:  # allow for float rounding
+        if lift_known:
+            treatment_cr = baseline_cr * (1 + lift/100)
+            if not 0 <= treatment_cr <= 100:
+                return jsonify({
+                    'success': False,
+                    'error': f'That lift gives a treatment rate of {treatment_cr:.1f}%. It must be between 0% and 100%.'
+                }), 400
+        elif not 0 < lift/100 <= largest + 1e-9:  # allow for float rounding
             return jsonify({
                 'success': False,
                 'error': f'Typical change must be above 0% and at most {largest*100:.1f}% for this baseline.'
@@ -63,10 +74,13 @@ def calculate():
         def run(traffic, margin):
             # The same seed gives every scenario the same true lifts, so they compare fairly
             rng = np.random.default_rng(seed)
-            lifts = draw_lifts(typical_lift/100, baseline_cr/100, NUM_SIMS, rng)
+            lifts = lift/100 if lift_known else draw_lifts(lift/100, baseline_cr/100, NUM_SIMS, rng)
+            return run_lifts(lifts, traffic, margin, NUM_SIMS, rng)
+
+        def run_lifts(lifts, traffic, margin, num_sims, rng):
             experiments = create_mock_data(
                 baseline_cr=baseline_cr/100, lift=lifts, daily_sample_size=traffic,
-                num_days=NUM_DAYS, num_sims=NUM_SIMS, rng=rng
+                num_days=NUM_DAYS, num_sims=num_sims, rng=rng
             )
             return simulate_experiments(experiments, (-margin, margin), min_days, threshold)
 
@@ -74,11 +88,18 @@ def calculate():
         result = run(daily_traffic, margin)
         larger_mde = mde * MDE_BOOST
 
+        by_lift = []
+        for true_lift in (step * mde for step in LIFT_STEPS):
+            if 0 <= baseline_cr * (1 + true_lift/100) <= 100:
+                tests = run_lifts(true_lift/100, daily_traffic, margin, SIMS_PER_LIFT, np.random.default_rng())
+                by_lift.append({'lift': true_lift, 'wait': summarise_wait(tests)})
+
         return jsonify({
             'success': True,
             'wait': summarise_wait(result),
             'more_traffic': {'wait': summarise_wait(run(daily_traffic * TRAFFIC_BOOST, margin))},
             'larger_mde': {'value': larger_mde, 'wait': summarise_wait(run(daily_traffic, margin * MDE_BOOST))},
+            'by_lift': by_lift,
             'example': example_test(result, dates),
             'rope_lines': rope_lines(result),
             'num_sims': NUM_SIMS,
