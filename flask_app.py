@@ -1,26 +1,28 @@
 import datetime
 import os
 
-import matplotlib
-matplotlib.use('Agg')  # Use non-interactive backend
 import numpy as np
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, jsonify, request, send_from_directory
 
 from mock_data import create_mock_data
 from simulations_flask import (
-    OUTCOMES, TARGET_CHANCE, chance_of_finishing, first_day_reaching, plot_chance,
-    plot_daily_differences, plot_rope, simulate_experiments
+    HDI_PROB, OUTCOMES, TARGET_CHANCE, THRESHOLD, chance_of_finishing, example_test,
+    first_day_reaching, rope_lines, simulate_experiments
 )
 
 NUM_SIMS = 1000
 NUM_DAYS = 365
 CHECKPOINTS = (30, 60, 90, 180, 365)
 
-app = Flask(__name__)
+DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend', 'dist')
+
+# Vite puts a content hash in every asset name, so browsers can keep them for a year
+app = Flask(__name__, static_folder=os.path.join(DIST, 'assets'), static_url_path='/assets')
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = datetime.timedelta(days=365)
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return send_from_directory(DIST, 'index.html', max_age=0)
 
 @app.route('/calculate', methods=['POST'])
 def calculate():
@@ -58,10 +60,13 @@ def calculate():
 
         return jsonify({
             'success': True,
-            'plot_data': {'plot_image': plot_rope(result), **summarise_wait(experiments, result)},
-            'daily_plots': plot_daily_differences(result, rope_bounds, dates),
+            'wait': summarise_wait(experiments, result),
+            'example': example_test(result, dates),
+            'rope_lines': rope_lines(result),
             'outcomes': {name: int(np.sum(result['outcome'] == name)) for name in OUTCOMES},
-            'message': 'Calculation completed!'
+            'margin': margin,
+            'threshold': THRESHOLD,
+            'hdi_prob': HDI_PROB
         })
 
     except Exception as e:
@@ -77,7 +82,8 @@ def summarise_wait(experiments, result):
     target_day = first_day_reaching(total, TARGET_CHANCE)
     observed = np.mean([observations.cumsum(axis=1) for _, observations in experiments.values()], axis=0)
     return {
-        'chance_image': plot_chance(chances, target_day),
+        'chances': {name: chance.round(4).tolist() for name, chance in chances.items()},
+        'target_chance': TARGET_CHANCE,
         'max_days': len(total),
         'median_day': first_day_reaching(total, .5),
         'target_day': target_day,

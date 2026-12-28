@@ -1,15 +1,13 @@
-import base64
-import io
 import math
 
-import matplotlib.pyplot as plt
 import numpy as np
 
-NUM_DRAWS = 50_000
+NUM_DRAWS = 20_000
 HDI_PROB = 0.94
 MIN_DAYS = 15
 THRESHOLD = .95
-MAX_DAILY_CHARTS = 12
+MAX_EXAMPLE_POINTS = 60
+MAX_ROPE_LINES = 20
 TARGET_CHANCE = .8
 OUTCOMES = ('better', 'worse', 'same', 'inconclusive')
 
@@ -88,47 +86,38 @@ def hdi(samples, prob=HDI_PROB):
     return ordered[start], ordered[start + window]
 
 
-def figure_to_base64(fig, **kwargs):
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format='png', **kwargs)
-    return base64.b64encode(buffer.getvalue()).decode()
-
-
-def plot_daily_differences(result, rope_bounds, dates, sim=0, rng=None):
-    """Draw the posterior difference for each day of one simulated test."""
+def example_test(result, dates, sim=0, rng=None):
+    """Posterior difference over time for one simulated test, on evenly spaced days."""
     rng = np.random.default_rng() if rng is None else rng
-    fig, ax = plt.subplots(figsize=(4, 2))
-    fig.subplots_adjust(left=.04, right=.96, bottom=.12, top=.88)
-    plots = []
     stop_day = result['stop_day'][sim]
-    days = np.unique(np.linspace(0, stop_day - 1, min(stop_day, MAX_DAILY_CHARTS)).round().astype(int))
+    days = np.unique(np.linspace(0, stop_day - 1, min(stop_day, MAX_EXAMPLE_POINTS)).round().astype(int))
+    points = []
     for day in days:
         control, treatment = (
             rng.beta(a[sim, day], b[sim, day], NUM_DRAWS)
             for a, b in (result['posterior']['control'], result['posterior']['treatment'])
         )
         difference = treatment - control
-
-        ax.clear()
-        ax.hist(difference, bins=60, histtype='stepfilled', color='#7594f5', alpha=.6)
-        ax.axvspan(*rope_bounds, color='green', alpha=.12, label='ROPE')
-        ax.axvline(0, color='darkorange', linewidth=1, label='No difference')
-        ax.plot(hdi(difference), (0, 0), color='black', linewidth=4, label=f'{HDI_PROB:.0%} HDI')
-        ax.set_title(
-            f'Posterior Difference on {dates[day]:%Y-%m-%d} '
-            f'(mean {difference.mean():.4f}, {result["in_rope"][sim, day]:.1%} in ROPE)',
-            fontsize=6
-        )
-        ax.set_yticks([])
-        ax.tick_params(axis='x', labelsize=5)
-        ax.legend(fontsize=5, loc='upper right', frameon=False)
-        plots.append({
-            'date': f'{dates[day]:%Y-%m-%d}',
+        low, high = hdi(difference)
+        points.append({
             'day': int(day) + 1,
-            'plot': figure_to_base64(fig, dpi=100)
+            'date': dates[day].isoformat(),
+            'mean': float(difference.mean()),
+            'low': float(low),
+            'high': float(high),
+            'in_rope': float(result['in_rope'][sim, day])
         })
-    plt.close(fig)
-    return plots
+    return {'outcome': str(result['outcome'][sim]), 'points': points}
+
+
+def rope_lines(result):
+    """Share in ROPE by day for a few simulated tests, each up to the day it stopped."""
+    return [
+        {'outcome': str(outcome), 'in_rope': in_rope[:stop_day].round(4).tolist()}
+        for in_rope, stop_day, outcome in zip(
+            result['in_rope'][:MAX_ROPE_LINES], result['stop_day'], result['outcome']
+        )
+    ]
 
 
 def chance_of_finishing(result):
@@ -144,47 +133,3 @@ def first_day_reaching(total, chance):
     """First day (from 1) on which `total` reaches `chance`, or None."""
     reached = total >= chance
     return int(reached.argmax()) + 1 if reached.any() else None
-
-
-def plot_chance(chances, target_day):
-    """Draw the chance of a conclusive result by each day."""
-    names = {'better': ('Better', '#2e9e6b'), 'worse': ('Worse', '#d1495b'), 'same': ('No real difference', '#7594f5')}
-    total = sum(chances.values())
-    # stop the axis a little after the curve flattens out
-    end = min(len(total), max(30, int(1.1 * (np.argmax(total >= min(total[-1], .99)) + 1))))
-    days = np.arange(1, end + 1)
-
-    fig, ax = plt.subplots(figsize=(12, 6), layout='constrained')
-    ax.stackplot(
-        days, *(chances[name][:end] for name in names),
-        labels=[label for label, _ in names.values()], colors=[color for _, color in names.values()], alpha=.75
-    )
-    ax.axhline(TARGET_CHANCE, color='black', linestyle=':', linewidth=1.5)
-    if target_day:
-        ax.axvline(target_day, color='black', linestyle=':', linewidth=1.5)
-        ax.annotate(f'{TARGET_CHANCE:.0%} by day {target_day}', (target_day, TARGET_CHANCE),
-                    xytext=(6, 6), textcoords='offset points', fontweight='bold')
-    ax.set_xlim(1, end)
-    ax.set_ylim(0, 1)
-    ax.yaxis.set_major_formatter('{x:.0%}')
-    ax.set_xlabel('Day')
-    ax.set_title('Chance of a conclusive result by each day')
-    ax.legend(loc='upper left')
-    image = figure_to_base64(fig, dpi=110)
-    plt.close(fig)
-    return image
-
-
-def plot_rope(result, max_lines=20):
-    """Draw how the share in ROPE moves over time for a few simulated tests."""
-    fig, ax = plt.subplots(figsize=(12, 6), layout='constrained')
-    for in_rope, stop_day in zip(result['in_rope'][:max_lines], result['stop_day']):
-        ax.plot(np.arange(1, stop_day + 1), in_rope[:stop_day], marker='s', markersize=3, linestyle='--', linewidth=1)
-    ax.axhline(THRESHOLD, color='darkred', linestyle=':', linewidth=1.5, label=f'No real difference ({THRESHOLD:.0%})')
-    ax.set_title(f'Share of the posterior in ROPE, first {min(max_lines, len(result["in_rope"]))} simulated tests')
-    ax.set_xlabel('Day')
-    ax.set_ylabel('In ROPE')
-    ax.legend(loc='upper left')
-    image = figure_to_base64(fig, dpi=110)
-    plt.close(fig)
-    return image
