@@ -238,6 +238,8 @@
                         <img id="plotImage" src="" alt="Simulation Results Plot">
                     </div>
                     <div class="summary">
+                        <p><strong>How the simulated tests ended:</strong></p>
+                        <ul id="outcomes"></ul>
                         <p><strong>Average sample size to conclusive experiment:</strong> <span id="avgSampleSize"></span></p>
                         <p><strong>Average number of days to conclusive experiment:</strong> <span id="avgNumDays"></span></p>
                     </div>
@@ -340,6 +342,21 @@
                     
                     // Show summary results
                     document.getElementById('plotImage').src = 'data:image/png;base64,' + data.plot_data.plot_image;
+                    const outcomeLabels = {
+                        better: 'Treatment is better',
+                        worse: 'Treatment is worse',
+                        same: 'No real difference',
+                        inconclusive: 'Not conclusive yet'
+                    };
+                    const total = Object.values(data.outcomes).reduce((a, b) => a + b, 0);
+                    document.getElementById('outcomes').replaceChildren(
+                        ...Object.entries(outcomeLabels).map(([key, label]) => {
+                            const item = document.createElement('li');
+                            const count = data.outcomes[key];
+                            item.textContent = `${label}: ${count} of ${total} (${Math.round(100 * count / total)}%)`;
+                            return item;
+                        })
+                    );
                     document.getElementById('avgSampleSize').textContent = data.plot_data.avg_sample_size;
                     document.getElementById('avgNumDays').textContent = data.plot_data.avg_num_days;
                     document.getElementById('results').style.display = 'block';

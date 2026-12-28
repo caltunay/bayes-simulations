@@ -72,6 +72,8 @@ def calculate():
             }
             results.append(progress)
         
+        outcomes = [df.attrs['outcome'] for df in experiment_data_list]
+        
         # Generate the final plot
         plot_data = generate_plot_data(experiment_data_list)
         
@@ -79,6 +81,7 @@ def calculate():
             'success': True,
             'plot_data': plot_data,
             'daily_plots': all_daily_plots,
+            'outcomes': {name: outcomes.count(name) for name in ('better', 'worse', 'same', 'inconclusive')},
             'message': 'Calculation completed!'
         })
         
@@ -94,7 +97,7 @@ def generate_plot_data(d_list, rope_thresholds=(.05, .95)):
     
     stat_sig_stats = {} 
     for d in d_list: 
-        if float(d['in_rope_percentage'].values[-1]) >= .95 or float(d['in_rope_percentage'].values[-1]) <= .05: 
+        if d.attrs['outcome'] != 'inconclusive':
             num_days_for_stat_sig = (d['date'].iloc[-1] - d['date'].iloc[0]).days
             if 'reached_stat_sig_sample_size' not in stat_sig_stats:
                 stat_sig_stats['reached_stat_sig_sample_size'] = [d['total_sample_size'].values[-1]] 
