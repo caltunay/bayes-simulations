@@ -12,7 +12,7 @@ import { cn } from "cn"
 
 const DEFAULTS: Inputs = {
   baseline_cr: 10,
-  expected_lift: 20,
+  typical_lift: 20,
   mde: 10,
   daily_traffic: 100,
   start_date: new Date().toLocaleDateString("en-CA"), // yyyy-mm-dd, in local time
@@ -82,7 +82,7 @@ export default function App() {
           )}
           {result && (
             <div className={cn("transition-opacity", (loading || stale) && "opacity-50")}>
-              <Results simulation={result.simulation} startDate={result.inputs.start_date} />
+              <Results simulation={result.simulation} startDate={result.inputs.start_date} typicalLift={result.inputs.typical_lift} />
             </div>
           )}
           {!result && loading && (
@@ -96,7 +96,8 @@ export default function App() {
               <AccordionTrigger>How it works</AccordionTrigger>
               <AccordionContent>
                 <ul className="grid list-disc gap-2 pl-5 text-muted-foreground">
-                  <li>Each simulated test uses made-up data based on the lift you expect, plus some noise.</li>
+                  <li>Each simulated test gets its own true change, drawn at random around zero. Better and worse are equally likely.</li>
+                  <li>The typical change sets how big those changes are. Bigger changes are found sooner, so it affects the wait.</li>
                   <li>It runs for more than 14 days and stops after a year at the latest.</li>
                   <li>It ends when there is a 95% chance that the treatment is better, worse, or not different enough to matter.</li>
                   <li>Results change a little on every run because the data is random.</li>
