@@ -1,0 +1,55 @@
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import flask_app
+from mock_data import create_mock_data
+from simulations_flask import MIN_DAYS, simulate_experiments
+
+
+class SimulationTest(unittest.TestCase):
+    def run_sims(self, lift, margin=.01, traffic=2000, sims=300, days=30):
+        rng = np.random.default_rng(1)
+        data = create_mock_data(.1, lift, traffic, num_days=days, num_sims=sims, rng=rng)
+        return data, simulate_experiments(data, (-margin, margin))
+
+    def test_in_rope_matches_direct_draws(self):
+        rng = np.random.default_rng(2)
+        for baseline, margin, traffic in ((.1, .01, 100), (.01, .005, 100), (.5, .05, 20)):
+            data = create_mock_data(baseline, .2, traffic, num_sims=1, rng=rng)
+            result = simulate_experiments(data, (-margin, margin))
+            for day in (MIN_DAYS, 29):
+                control, treatment = (
+                    rng.beta(a[0, day], b[0, day], 400_000) for a, b in result['posterior'].values()
+                )
+                drawn = np.mean(np.abs(treatment - control) < margin)
+                self.assertAlmostEqual(result['in_rope'][0, day], drawn, delta=.01)
+
+    def test_outcomes_follow_the_lift(self):
+        for lift, expected in ((.4, 'better'), (-.4, 'worse'), (0, 'same')):
+            _, result = self.run_sims(lift)
+            self.assertGreater(np.mean(result['outcome'] == expected), .9)
+
+    def test_little_data_is_not_conclusive(self):
+        _, result = self.run_sims(.01, margin=.0001, traffic=100)
+        self.assertGreater(np.mean(result['outcome'] == 'inconclusive'), .7)
+
+    def test_no_test_stops_before_the_minimum(self):
+        _, result = self.run_sims(.4)
+        self.assertEqual(result['stop_day'].min(), MIN_DAYS + 1)
+
+    def test_calculate(self):
+        client = flask_app.app.test_client()
+        response = client.post('/calculate', json={'baseline_cr': 10, 'expected_lift': 30, 'daily_traffic': 500})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(sum(response.json['outcomes'].values()), flask_app.NUM_SIMS)
+        response = client.post('/calculate', json={'baseline_cr': 90, 'expected_lift': 50})
+        self.assertEqual(response.status_code, 400)
+
+
+if __name__ == '__main__':
+    unittest.main()

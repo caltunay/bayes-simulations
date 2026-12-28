@@ -1,13 +1,80 @@
 import base64
 import io
+import math
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
 NUM_DRAWS = 50_000
 HDI_PROB = 0.94
 MIN_DAYS = 15
+THRESHOLD = .95
+OUTCOMES = ('better', 'worse', 'same', 'inconclusive')
+
+_erf = np.frompyfunc(math.erf, 1, 1)
+
+
+def beta_cumulants(a, b):
+    """Mean, variance and third cumulant of Beta(a, b)."""
+    n = a + b
+    mean = a / n
+    variance = a * b / (n**2 * (n + 1))
+    third = 2 * a * b * (b - a) / (n**3 * (n + 1) * (n + 2))
+    return mean, variance, third
+
+
+def difference_cdf(x, mean, variance, third):
+    """P(difference < x): normal, corrected for skew (first Edgeworth term)."""
+    sd = np.sqrt(variance)
+    z = (x - mean) / sd
+    normal_cdf = .5 * (1 + _erf(z / math.sqrt(2)).astype(float))
+    density = np.exp(-z**2 / 2) / math.sqrt(2 * math.pi)
+    return np.clip(normal_cdf - third / (6 * sd**3) * (z**2 - 1) * density, 0, 1)
+
+
+def simulate_experiments(data, rope_bounds):
+    """
+    Update every simulated test day by day and find where each one stops.
+
+    A Beta(1, 1) prior with binomial data gives an exact Beta posterior:
+    Beta(1 + conversions, 1 + non-conversions). No MCMC is needed.
+    Returns arrays with one row per simulation. stop_day counts from 1.
+    """
+    posterior = {}
+    for group, (conversions, observations) in data.items():
+        converted = conversions.cumsum(axis=1)
+        observed = observations.cumsum(axis=1)
+        # floats, because the cumulants need powers that overflow int64
+        posterior[group] = (1. + converted, 1. + observed - converted)
+
+    mean_c, var_c, third_c = beta_cumulants(*posterior['control'])
+    mean_t, var_t, third_t = beta_cumulants(*posterior['treatment'])
+    shape = (mean_t - mean_c, var_c + var_t, third_t - third_c)
+    worse = difference_cdf(rope_bounds[0], *shape)
+    better = 1 - difference_cdf(rope_bounds[1], *shape)
+    in_rope = 1 - worse - better
+
+    # A low share in ROPE is not enough to call a difference. With little data the
+    # posterior is wide and most of it falls outside ROPE on both sides.
+    conclusive = np.maximum(np.maximum(better, worse), in_rope) >= THRESHOLD
+    conclusive[:, :MIN_DAYS] = False
+    finished = conclusive.any(axis=1)
+    num_sims, num_days = in_rope.shape
+    stop_day = np.where(finished, conclusive.argmax(axis=1) + 1, num_days)
+
+    last = (np.arange(num_sims), stop_day - 1)
+    outcome = np.select(
+        [~finished, in_rope[last] >= THRESHOLD, better[last] >= THRESHOLD],
+        ['inconclusive', 'same', 'better'],
+        default='worse'
+    )
+    return {
+        'posterior': posterior,
+        'in_rope': in_rope,
+        'finished': finished,
+        'stop_day': stop_day,
+        'outcome': outcome,
+    }
 
 
 def hdi(samples, prob=HDI_PROB):
@@ -19,111 +86,57 @@ def hdi(samples, prob=HDI_PROB):
     return ordered[start], ordered[start + window]
 
 
-def classify(difference, rope_bounds, threshold=.95):
-    """
-    Name the result, if 95% of the posterior agrees on one.
-
-    A low share in ROPE is not enough to call a difference. With little data the
-    posterior is wide and most of it falls outside ROPE on both sides.
-    """
-    if np.mean(difference > rope_bounds[1]) >= threshold:
-        return 'better'
-    if np.mean(difference < rope_bounds[0]) >= threshold:
-        return 'worse'
-    if np.mean((difference > rope_bounds[0]) & (difference < rope_bounds[1])) >= threshold:
-        return 'same'
-    return 'inconclusive'
-
-
-def plot_difference(fig, ax, difference, interval, rope_bounds, date):
-    """Draw one day's posterior difference and return it as a base64 PNG."""
-    ax.clear()
-    ax.hist(difference, bins=60, histtype='stepfilled', color='#7594f5', alpha=.6)
-    ax.axvspan(*rope_bounds, color='green', alpha=.12, label='ROPE')
-    ax.axvline(0, color='darkorange', linewidth=1, label='No difference')
-    ax.plot(interval, (0, 0), color='black', linewidth=4, label=f'{HDI_PROB:.0%} HDI')
-
-    in_rope = np.mean((difference > rope_bounds[0]) & (difference < rope_bounds[1]))
-    ax.set_title(
-        f'Posterior Difference on {date:%Y-%m-%d} (mean {difference.mean():.4f}, {in_rope:.1%} in ROPE)',
-        fontsize=6
-    )
-    ax.set_yticks([])
-    ax.tick_params(axis='x', labelsize=5)
-    ax.legend(fontsize=5, loc='upper right', frameon=False)
-
+def figure_to_base64(fig, **kwargs):
     buffer = io.BytesIO()
-    fig.savefig(buffer, format='png', dpi=100)
+    fig.savefig(buffer, format='png', **kwargs)
     return base64.b64encode(buffer.getvalue()).decode()
 
 
-def simulate_experiment(g, date_col='date', group_col='group', rope_bounds=(-0.02, 0.02), rng=None):
-    """
-    Update the posterior day by day and stop once the result is conclusive.
-
-    A Beta(1, 1) prior with binomial data gives an exact Beta posterior:
-    Beta(1 + conversions, 1 + non-conversions). No MCMC is needed. The difference
-    between the two groups is summarised with independent draws from each posterior.
-    """
+def plot_daily_differences(result, rope_bounds, dates, sim=0, rng=None):
+    """Draw the posterior difference for each day of one simulated test."""
     rng = np.random.default_rng() if rng is None else rng
-
-    # running [conversions, observations] per group
-    totals = {'control': np.zeros(2), 'treatment': np.zeros(2)}
-    log = []
-    daily_plots = []
-
     fig, ax = plt.subplots(figsize=(4, 2))
     fig.subplots_adjust(left=.04, right=.96, bottom=.12, top=.88)
-
-    for i, date in enumerate(sorted(g[date_col].unique())):
-        day = g[g[date_col] == date].set_index(group_col)
-        if not {'control', 'treatment'} <= set(day.index):
-            continue
-
-        samples = {}
-        for group, total in totals.items():
-            total += day.loc[group, ['conversion', 'observation']].to_numpy(dtype=float)
-            conversions, observations = total
-            # totals already include every earlier day, so the prior stays Beta(1, 1)
-            samples[group] = rng.beta(1 + conversions, 1 + observations - conversions, NUM_DRAWS)
-
-        control, treatment = samples['control'], samples['treatment']
+    plots = []
+    for day in range(result['stop_day'][sim]):
+        control, treatment = (
+            rng.beta(a[sim, day], b[sim, day], NUM_DRAWS)
+            for a, b in (result['posterior']['control'], result['posterior']['treatment'])
+        )
         difference = treatment - control
-        in_rope_percentage = np.mean((difference > rope_bounds[0]) & (difference < rope_bounds[1]))
-        hdi_control, hdi_treatment, hdi_difference = hdi(control), hdi(treatment), hdi(difference)
 
-        log.append({
-            'date': date,
-            'mean_sample_size': day['observation'].mean(),
-            'posterior_mean_control': control.mean(),
-            'posterior_mean_treatment': treatment.mean(),
-            'posterior_mean_difference': difference.mean(),
-            'hdi_94_lower_control': hdi_control[0],
-            'hdi_94_upper_control': hdi_control[1],
-            'hdi_94_lower_treatment': hdi_treatment[0],
-            'hdi_94_upper_treatment': hdi_treatment[1],
-            'hdi_94_lower_difference': hdi_difference[0],
-            'hdi_94_upper_difference': hdi_difference[1],
-            'probability_treatment_better': np.mean(difference > 0),
-            'in_rope_percentage': in_rope_percentage,
-            'expected_loss_A': np.maximum(difference, 0).mean(),
-            'expected_loss_B': np.maximum(-difference, 0).mean(),
+        ax.clear()
+        ax.hist(difference, bins=60, histtype='stepfilled', color='#7594f5', alpha=.6)
+        ax.axvspan(*rope_bounds, color='green', alpha=.12, label='ROPE')
+        ax.axvline(0, color='darkorange', linewidth=1, label='No difference')
+        ax.plot(hdi(difference), (0, 0), color='black', linewidth=4, label=f'{HDI_PROB:.0%} HDI')
+        ax.set_title(
+            f'Posterior Difference on {dates[day]:%Y-%m-%d} '
+            f'(mean {difference.mean():.4f}, {result["in_rope"][sim, day]:.1%} in ROPE)',
+            fontsize=6
+        )
+        ax.set_yticks([])
+        ax.tick_params(axis='x', labelsize=5)
+        ax.legend(fontsize=5, loc='upper right', frameon=False)
+        plots.append({
+            'date': f'{dates[day]:%Y-%m-%d}',
+            'day': day + 1,
+            'plot': figure_to_base64(fig, dpi=100)
         })
-
-        daily_plots.append({
-            'date': f'{date:%Y-%m-%d}',
-            'day': i + 1,
-            'plot': plot_difference(fig, ax, difference, hdi_difference, rope_bounds, date)
-        })
-
-        outcome = classify(difference, rope_bounds)
-        if i >= MIN_DAYS and outcome != 'inconclusive':
-            break
-
     plt.close(fig)
+    return plots
 
-    log_df = pd.DataFrame(log)
-    log_df['total_sample_size'] = log_df['mean_sample_size'].cumsum()
-    log_df.attrs['daily_plots'] = daily_plots
-    log_df.attrs['outcome'] = outcome
-    return log_df
+
+def plot_rope(result, max_lines=20):
+    """Draw how the share in ROPE moves over time for a few simulated tests."""
+    fig, ax = plt.subplots(figsize=(12, 6), layout='constrained')
+    for in_rope, stop_day in zip(result['in_rope'][:max_lines], result['stop_day']):
+        ax.plot(np.arange(1, stop_day + 1), in_rope[:stop_day], marker='s', markersize=3, linestyle='--', linewidth=1)
+    ax.axhline(THRESHOLD, color='darkred', linestyle=':', linewidth=1.5, label=f'No real difference ({THRESHOLD:.0%})')
+    ax.set_title(f'Share of the posterior in ROPE, first {min(max_lines, len(result["in_rope"]))} simulated tests')
+    ax.set_xlabel('Day')
+    ax.set_ylabel('In ROPE')
+    ax.legend(loc='upper left')
+    image = figure_to_base64(fig, dpi=110)
+    plt.close(fig)
+    return image

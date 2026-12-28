@@ -181,7 +181,7 @@
         </div>
 
         <div class="disclaimer">
-            Each simulation will populate a single posterior distribution chart, and results will be populated at the bottom.
+            It runs 1,000 simulated tests. The daily charts show one of them as an example, and the results for all of them are at the bottom.
         </div>
 
         <div class="clearfix">
@@ -227,7 +227,7 @@
 
                 <div id="results" class="results" style="display: none;">
                     <div id="dailyPlots" class="daily-plots" style="margin-bottom: 30px;">
-                        <h3>Daily Posterior Difference Charts</h3>
+                        <h3>One Example Test, Day by Day</h3>
                         <div id="dailyPlotsContainer" class="daily-plots-container">
                             <!-- Daily plots will be inserted here -->
                         </div>
@@ -333,7 +333,7 @@
                             const plotItem = document.createElement('div');
                             plotItem.className = 'daily-plot-item';
                             plotItem.innerHTML = `
-                                <div class="daily-plot-title">Simulation ${plotData.simulation} - Day ${plotData.day} (${plotData.date})</div>
+                                <div class="daily-plot-title">Day ${plotData.day} (${plotData.date})</div>
                                 <img src="data:image/png;base64,${plotData.plot}" alt="Daily Posterior Difference">
                             `;
                             dailyPlotsContainer.appendChild(plotItem);
