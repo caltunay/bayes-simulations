@@ -1,7 +1,8 @@
 import {
-  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, LabelList, XAxis, YAxis,
+  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, LabelList, XAxis, YAxis,
 } from "recharts"
 
+import { cn } from "cn"
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart"
 import {
   FINISHES, OUTCOME_LABELS, dateOfDay, percent, points, sharesByDay, signedPercent, weeksLabel, type Outcome, type Simulation, type Wait,
@@ -15,9 +16,11 @@ const config = {
 
 const size = "aspect-auto h-72 w-full"
 const margins = { top: 24, right: 16, bottom: 4, left: 0 }
-const reference = { stroke: "var(--muted-foreground)", strokeWidth: 1.5, strokeDasharray: "6 4" }
-const referenceLabel = { fill: "var(--foreground)", fontSize: 12, fontWeight: 500 }
+const reference = { stroke: "var(--muted-foreground)", strokeWidth: 1 }
+const referenceLabel = { fill: "var(--foreground)", fontSize: 12 }
+const tick = { fill: "var(--muted-foreground)" }
 const dayAxis = {
+  tick,
   dataKey: "day",
   type: "number" as const,
   tickLine: false,
@@ -33,18 +36,18 @@ function dayTicks(end: number) {
 }
 
 export function OutcomeDot({ outcome }: { outcome: Outcome }) {
-  return <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: `var(--${outcome})` }} />
+  return <span aria-hidden className="size-2.5 shrink-0" style={{ background: `var(--${outcome})` }} />
 }
 
 function TooltipBox({ title, rows }: { title: string; rows: { label: string; value: string; outcome?: Outcome }[] }) {
   return (
-    <div className="grid min-w-44 gap-1.5 rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
+    <div className="grid min-w-44 gap-1.5 rounded-md border border-border-strong bg-popover px-3 py-2 font-sans text-sm text-popover-foreground">
       <p className="text-muted-foreground">{title}</p>
       {rows.map(({ label, value, outcome }) => (
         <div key={label} className="flex items-center gap-2">
           {outcome && <OutcomeDot outcome={outcome} />}
           <span className="text-muted-foreground">{label}</span>
-          <span className="ml-auto pl-3 font-semibold tabular-nums">{value}</span>
+          <span className="measured ml-auto pl-3">{value}</span>
         </div>
       ))}
     </div>
@@ -64,11 +67,11 @@ export function ChanceChart({ wait, startDate, maxWeeks }: { wait: Wait; startDa
   const end = Math.min(data.length, Math.max(30, Math.round(Math.max(flatDay, deadline) * 1.1)))
 
   return (
-    <ChartContainer config={config} className={size}>
-      <ComposedChart data={data.slice(0, end)} margin={margins} accessibilityLayer>
-        <CartesianGrid vertical={false} />
+    <ChartContainer config={config} className={cn(size, "h-80")}>
+      <ComposedChart data={data.slice(0, end)} margin={{ ...margins, right: 40 }} accessibilityLayer>
+        <CartesianGrid vertical={false} syncWithTicks />
         <XAxis {...dayAxis} domain={[1, end]} ticks={dayTicks(end)} />
-        <YAxis
+        <YAxis tick={tick}
           domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={percent}
           tickLine={false} axisLine={false} width={44}
         />
@@ -89,19 +92,27 @@ export function ChanceChart({ wait, startDate, maxWeeks }: { wait: Wait; startDa
         />
         {FINISHES.map((name) => (
           <Area
-            key={name} dataKey={name} stackId="finished" type="linear" stroke="none"
-            fill={`var(--color-${name})`} fillOpacity={0.35} activeDot={false} isAnimationActive={false}
+            key={name} dataKey={name} stackId="finished" type="linear" stroke="var(--card)" strokeWidth={1.5}
+            fill={`var(--color-${name})`} fillOpacity={0.6} activeDot={false} isAnimationActive={false}
           />
         ))}
         <ReferenceLine
           y={target_chance} {...reference}
-          label={{ ...referenceLabel, value: percent(target_chance), position: "insideTopLeft" }}
+          label={{ ...referenceLabel, value: percent(target_chance), position: "right" }}
         />
         <ReferenceLine
-          x={deadline} {...reference}
-          label={{ ...referenceLabel, value: weeksLabel(maxWeeks), position: "top" }}
+          x={deadline} stroke="var(--primary)" strokeWidth={2}
+          label={({ viewBox }) => (
+            <text
+              x={viewBox.x} y={viewBox.y - 8} {...referenceLabel}
+              textAnchor={deadline / end > 0.8 ? "end" : deadline / end < 0.15 ? "start" : "middle"}
+            >
+              Your wait, {weeksLabel(maxWeeks)}
+            </text>
+          )}
         />
         <Line dataKey="total" type="linear" stroke="var(--foreground)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <ReferenceDot x={deadline} y={data[deadline - 1].total} r={5} fill="var(--primary)" stroke="var(--card)" strokeWidth={2} />
       </ComposedChart>
     </ChartContainer>
   )
@@ -119,11 +130,11 @@ export function DaysByLiftChart({ rows, maxWeeks }: { rows: Simulation["by_lift"
   }))
 
   return (
-    <ChartContainer config={config} className={size}>
+    <ChartContainer config={config} className={cn(size, "xl:h-full xl:min-h-72")}>
       <BarChart data={data} margin={margins} accessibilityLayer>
-        <CartesianGrid vertical={false} />
-        <XAxis dataKey="lift" tickLine={false} axisLine={false} tickMargin={8} />
-        <YAxis domain={[0, 365]} ticks={[0, 90, 180, 270, 360]} tickLine={false} axisLine={false} width={44} />
+        <CartesianGrid vertical={false} syncWithTicks />
+        <XAxis tick={tick} dataKey="lift" tickLine={false} axisLine={false} tickMargin={8} />
+        <YAxis tick={tick} domain={[0, 365]} ticks={[0, 90, 180, 270, 360]} tickLine={false} axisLine={false} width={44} />
         <ChartTooltip
           cursor={{ fill: "var(--muted)", opacity: 0.5 }}
           content={({ active, payload }) => {
@@ -140,9 +151,9 @@ export function DaysByLiftChart({ rows, maxWeeks }: { rows: Simulation["by_lift"
             )
           }}
         />
-        <Bar dataKey="days" maxBarSize={36} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+        <Bar dataKey="days" maxBarSize={24} radius={[2, 2, 0, 0]} isAnimationActive={false}>
           {data.map((row) => (
-            <Cell key={row.lift} fill="var(--primary)" fillOpacity={row.reached ? 1 : 0.3} />
+            <Cell key={row.lift} fill="var(--cool)" fillOpacity={row.reached ? 1 : 0.35} />
           ))}
           <LabelList dataKey="label" position="top" fill="var(--foreground)" fontSize={12} />
         </Bar>
@@ -159,9 +170,9 @@ export function ExampleChart({ simulation }: { simulation: Simulation }) {
   return (
     <ChartContainer config={config} className={size}>
       <ComposedChart data={data} margin={margins} accessibilityLayer>
-        <CartesianGrid vertical={false} />
+        <CartesianGrid vertical={false} syncWithTicks />
         <XAxis {...dayAxis} domain={[1, end]} ticks={dayTicks(end)} />
-        <YAxis tickFormatter={(value) => points(value)} tickLine={false} axisLine={false} width={80} />
+        <YAxis tick={tick} tickFormatter={(value) => points(value)} tickLine={false} axisLine={false} width={80} />
         <ReferenceArea y1={-margin} y2={margin} fill="var(--muted-foreground)" fillOpacity={0.18} ifOverflow="extendDomain" />
         <ReferenceLine y={0} stroke="var(--muted-foreground)" />
         <ChartTooltip
@@ -180,8 +191,8 @@ export function ExampleChart({ simulation }: { simulation: Simulation }) {
             )
           }}
         />
-        <Area dataKey="range" type="linear" stroke="none" fill="var(--primary)" fillOpacity={0.22} activeDot={false} isAnimationActive={false} />
-        <Line dataKey="mean" type="linear" stroke="var(--primary)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Area dataKey="range" type="linear" stroke="none" fill="var(--cool)" fillOpacity={0.25} activeDot={false} isAnimationActive={false} />
+        <Line dataKey="mean" type="linear" stroke="var(--cool)" strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ChartContainer>
   )
@@ -197,9 +208,9 @@ export function RopeChart({ lines, threshold }: { lines: Simulation["rope_lines"
   return (
     <ChartContainer config={config} className={size}>
       <LineChart data={data} margin={margins} accessibilityLayer>
-        <CartesianGrid vertical={false} />
+        <CartesianGrid vertical={false} syncWithTicks />
         <XAxis {...dayAxis} domain={[1, end]} ticks={dayTicks(end)} />
-        <YAxis
+        <YAxis tick={tick}
           domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={percent}
           tickLine={false} axisLine={false} width={44}
         />
@@ -227,7 +238,7 @@ export function RopeChart({ lines, threshold }: { lines: Simulation["rope_lines"
         {lines.map((line, index) => (
           <Line
             key={index} dataKey={(row) => row.shares[index]} type="linear" stroke={`var(--${line.outcome})`}
-            strokeWidth={1.5} strokeOpacity={0.6} dot={false} activeDot={false} isAnimationActive={false}
+            strokeWidth={1.5} strokeOpacity={0.8} dot={false} activeDot={false} isAnimationActive={false}
           />
         ))}
       </LineChart>

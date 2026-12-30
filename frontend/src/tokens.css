@@ -1,0 +1,27 @@
+/* Console theme from Hallmark. Graphite is the default, paper is the light mode.
+   Amber marks what you set. Blue marks what the simulation measured. */
+:root {
+  color-scheme: dark;
+  --paper: oklch(17% 0.008 250); --paper-2: oklch(21% 0.009 250); --paper-3: oklch(13.5% 0.007 250);
+  --ink: oklch(95% 0.005 250); --ink-2: oklch(83% 0.008 250); --ink-3: oklch(71% 0.01 250);
+  --rule: oklch(31% 0.01 250); --rule-2: oklch(42% 0.012 250); --field: oklch(55% 0.012 250);
+  --signal: oklch(82% 0.15 80); --signal-hover: oklch(87% 0.13 82); --signal-ink: oklch(18% 0.04 75);
+  --cool: oklch(77% 0.12 245); --cool-soft: oklch(29% 0.05 245);
+  --error: oklch(74% 0.14 27);
+  /* How a simulated test can end, in stack order. Checked for colour blindness. */
+  --better: oklch(67.5% 0.12 165); --worse: oklch(61% 0.18 25); --same: oklch(65% 0.13 245); --inconclusive: oklch(48% 0.012 250);
+  --font-read: "Host Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-measured: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-short: 220ms;
+}
+
+[data-mode="light"] {
+  color-scheme: light;
+  --paper: oklch(96% 0.007 85); --paper-2: oklch(99% 0.004 85); --paper-3: oklch(97.2% 0.006 85);
+  --ink: oklch(19% 0.01 60); --ink-2: oklch(33% 0.012 60); --ink-3: oklch(47% 0.014 60);
+  --rule: oklch(88% 0.01 80); --rule-2: oklch(76% 0.014 80); --field: oklch(60% 0.014 70);
+  --signal: oklch(54% 0.14 70); --signal-hover: oklch(48% 0.13 70); --signal-ink: oklch(99% 0.004 85);
+  --cool: oklch(52% 0.14 250); --cool-soft: oklch(93% 0.03 245);
+  --error: oklch(50% 0.18 27);
+  --better: oklch(62% 0.13 160); --worse: oklch(55% 0.19 27); --same: oklch(55% 0.14 250); --inconclusive: oklch(72% 0.012 80);
+}
