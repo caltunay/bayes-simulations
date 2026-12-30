@@ -33,4 +33,6 @@ python -m unittest discover tests
 
 Add a component with `npx shadcn add <name>` in `frontend/`. The `Dockerfile` builds both parts for Railway.
 
+The [Hallmark](https://github.com/nutlope/hallmark) design skill for Claude Code is in `.claude/skills/hallmark`. Run `/hallmark audit` or `/hallmark redesign` on `frontend/`. Update it with `npx skills update`.
+
 Happy experimenting!
