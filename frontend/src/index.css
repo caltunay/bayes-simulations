@@ -1,69 +1,44 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (deal 2/3, seed calculator-tool-product-teams-6852·ed11861c·2026-12-30·r0) · redesign: full
+ * nav: kept · signature: the chance curve, crossed by your own deadline in amber · states: loading, error, stale, full · console: graphite, paper as light mode · modes: light+dark
+ * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · contrast: pass · v2.0.0 */
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/host-grotesk";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
+@import "./tokens.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant light (&:is([data-mode="light"] *));
 
+/* shadcn/ui names, pointed at the theme */
 :root {
-  color-scheme: light;
-  --radius: 0.75rem;
-  --background: #f9f9f9;
-  --foreground: #191919;
-  --card: #ffffff;
-  --card-foreground: #191919;
-  --popover: #ffffff;
-  --popover-foreground: #191919;
-  --primary: #2370cd;
-  --primary-foreground: #ffffff;
-  --secondary: #f3f3f3;
-  --secondary-foreground: #191919;
-  --muted: #f1f1f1;
-  --muted-foreground: #666666;
-  --accent: #f1f1f1;
-  --accent-foreground: #191919;
-  --destructive: #c62f30;
-  --border: #e5e5e5;
-  --input: #dcdcdc;
-  --ring: #6aabf1;
-  /* How a simulated test can end. Checked for colour blindness, in stack order. */
-  --better: #00b894;
-  --worse: #ec4647;
-  --same: #257de0;
-  --inconclusive: #a3a3a3;
-}
-
-.dark {
-  color-scheme: dark;
-  --background: #0b0b0b;
-  --foreground: #efefef;
-  --card: #171717;
-  --card-foreground: #efefef;
-  --popover: #1f1f1f;
-  --popover-foreground: #efefef;
-  --primary: #519ced;
-  --primary-foreground: #0b0b0b;
-  --secondary: #262626;
-  --secondary-foreground: #efefef;
-  --muted: #262626;
-  --muted-foreground: #a0a0a0;
-  --accent: #262626;
-  --accent-foreground: #efefef;
-  --destructive: #f07a7b;
-  --border: #2b2b2b;
-  --input: #3a3a3a;
-  --ring: #2370cd;
-  --better: #00a888;
-  --worse: #eb6263;
-  --same: #338ced;
-  --inconclusive: #737373;
+  --radius: 0.625rem;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-2);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-3);
+  --popover-foreground: var(--ink);
+  --primary: var(--signal);
+  --primary-foreground: var(--signal-ink);
+  --secondary: var(--paper-3);
+  --secondary-foreground: var(--ink-2);
+  --muted: var(--paper-3);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--paper-3);
+  --accent-foreground: var(--ink);
+  --destructive: var(--error);
+  --border: var(--rule);
+  --input: var(--field);
+  --ring: var(--signal);
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", system-ui, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: var(--font-read);
+  --font-mono: var(--font-measured);
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -72,6 +47,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--signal-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -80,15 +56,57 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-border-strong: var(--rule-2);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-cool: var(--cool);
+  --color-cool-soft: var(--cool-soft);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  html {
+    scrollbar-color: var(--rule-2) var(--paper);
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    caret-color: var(--signal);
   }
+  h1,
+  h2 {
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--signal) 30%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* What the simulation measured is set in the mono face */
+@utility measured {
+  font-family: var(--font-measured);
+  font-variant-numeric: tabular-nums slashed-zero;
 }
